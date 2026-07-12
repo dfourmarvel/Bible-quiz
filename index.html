@@ -68,11 +68,13 @@
     <section class="game-section" aria-label="Game play area">
       <div class="board-wrapper">
         <div class="game-board">
-          <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'></svg>"
-               alt="Bible Quiz Game Board"
+          <img src="assets/images/bible_snakes_and_ladders_board.png"
+               alt="Bible Knowledge Snakes &amp; Ladders Game Board"
                id="board-img"
                class="board-image skeleton-board"
-               loading="lazy">
+               loading="lazy"
+               onload="this.classList.remove('skeleton-board')"
+               onerror="console.warn('Board image failed to load')">
           <img 
             id="player1" 
             class="player-token player-token-1" 

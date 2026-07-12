@@ -457,18 +457,44 @@ button {
 .game-board {
   position: relative;
   width: 100%;
-  padding-top: 100%;  /* Square aspect ratio */
+  /* Match the actual board image aspect ratio (portrait ~121% height-to-width) */
+  padding-top: 121%;
   background-color: var(--bg-secondary);
   border-radius: 10px;
   overflow: hidden;
   box-shadow: var(--shadow-md);
-  
-  /* Skeleton grid representation (10x10 tiles) */
+}
+
+/* Skeleton state: shimmer grid shown before the image loads */
+.game-board:has(.skeleton-board) {
   background-image: 
     linear-gradient(to right, rgba(148, 163, 184, 0.15) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(148, 163, 184, 0.15) 1px, transparent 1px);
   background-size: 10% 10%;
   animation: boardShimmer 2.5s infinite ease-in-out;
+}
+
+/* Skeleton shimmer effect on the board image placeholder */
+.skeleton-board {
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.12) 25%,
+    rgba(148, 163, 184, 0.28) 50%,
+    rgba(148, 163, 184, 0.12) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.5s infinite linear;
+}
+
+@keyframes skeletonShimmer {
+  from { background-position: 200% center; }
+  to   { background-position: -200% center; }
+}
+
+@keyframes boardShimmer {
+  0%, 100% { background-color: var(--bg-secondary); }
+  50%       { background-color: color-mix(in srgb, var(--bg-secondary) 92%, var(--primary-light)); }
 }
 
 .board-image {
@@ -477,6 +503,9 @@ button {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  /* Smooth fade-in once loaded (skeleton-board class is removed by JS onload) */
+  transition: opacity 0.4s ease;
+  opacity: 1;
 }
 
 .player-token {

@@ -1684,22 +1684,35 @@ function hideWinnerModal() {
 
 function getPositionCoordinates(position) {
   if (position === 0) {
-    return { x: 0, y: -10 };
+    // Off board: hide below the board
+    return { x: -20, y: -20 };
   }
 
   const zeroBasedPosition = position - 1;
-  const row = Math.floor(zeroBasedPosition / BOARD_SIZE);
-  let col = zeroBasedPosition % BOARD_SIZE;
+  const row = Math.floor(zeroBasedPosition / BOARD_SIZE);   // 0 = bottom row
+  let col = zeroBasedPosition % BOARD_SIZE;                 // 0 = left column
 
-  /* Serpentine board: alternate row direction */
+  /* Boustrophedon (serpentine) board: odd rows go right-to-left */
   if (row % 2 === 1) {
     col = BOARD_SIZE - 1 - col;
   }
 
-  return {
-    x: col * CELL_SIZE + CELL_SIZE / 2,
-    y: (row * 8.8) + 4.4,
-  };
+  /*
+   * Board image calibration (portrait image, aspect ratio ~1:1.21):
+   *   Grid left edge  ~  6% of image width  -> % of container width
+   *   Grid right edge ~ 96% of image width
+   *   Grid cell width ~  9% of image/container width
+   *   Grid bottom edge ~ 18% from image bottom -> % of container height
+   *   Grid cell height ~  6.6% of container height
+   *
+   * Centre of each cell:
+   *   x = 10.5 + col * 9    (% of container width, measured from left)
+   *   y = 21.3 + row * 6.6  (% of container height, measured from bottom)
+   */
+  const x = 10.5 + col * 9;
+  const y = 21.3 + row * 6.6;
+
+  return { x, y };
 }
 
 function updatePlayerPosition(playerIndex, position) {
