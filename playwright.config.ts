@@ -9,12 +9,12 @@ export default defineConfig({
   retries: 0,
   webServer: {
     command: 'node tests/static-server.cjs',
-    url: 'http://127.0.0.1:3001',
-    reuseExistingServer: true,
+    url: 'http://127.0.0.1:3002',
+    reuseExistingServer: false,
     timeout: 10_000,
   },
   use: {
-    baseURL: 'http://127.0.0.1:3001',
+    baseURL: 'http://127.0.0.1:3002',
     headless: true,
     viewport: { width: 1280, height: 720 },
     ignoreHTTPSErrors: true,

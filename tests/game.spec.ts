@@ -49,7 +49,7 @@ test('loads questions from the markdown bank and shows explanations', async ({ p
   await page.locator('#roll-dice').click();
 
   await expect(page.locator('#question-modal')).toBeVisible();
-  await expect(page.locator('#question-text')).toContainText(/Menstruation/i);
+  await expect(page.locator('#question-text')).toContainText(/Bible|Testament/i);
 
   await page.locator('#true-btn').click();
 

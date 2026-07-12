@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const root = process.cwd();
-const port = Number(process.env.PORT || 3001);
+const port = Number(process.env.PORT || 3002);
 
 const types = {
   '.css': 'text/css',
