@@ -1,0 +1,25 @@
+{
+  "name": "bible-quiz",
+  "version": "1.0.0",
+  "description": "Educational board game for Bible knowledge and trivia.",
+  "main": "index.js",
+  "scripts": {
+    "test": "node node_modules/@playwright/test/cli.js test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dfourmarvel/Bible-quiz.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/dfourmarvel/Bible-quiz/issues"
+  },
+  "homepage": "https://github.com/dfourmarvel/Bible-quiz#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.60.0",
+    "sharp": "^0.33.0"
+  }
+}
