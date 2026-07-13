@@ -17,11 +17,7 @@
    ============================================================================ */
 
 const BOARD_SIZE = 10;
-const CELL_SIZE = 10;
-const DICE_ROLL_FRAMES = 20;
-const DICE_FRAME_DELAY = 50;
 const ENTRY_CORRECT_SIX_CHANCE = 0.65;
-const IMAGE_PATH = "assets/images";
 const AUDIO_PATH = "assets/audio";
 const QUESTION_SOURCE_PATH = "Christian_Bible_Knowledge_Question_Bank_Converted.md";
 
@@ -61,14 +57,7 @@ let questionBankMetadata = {
   bySection: {},
 };
 
-/* Difficulty categories for questions */
-const difficultyLevels = {
-  easy: [],
-  medium: [],
-  hard: [],
-};
-
-/* 
+/*
  * QUESTION PARSER & LOADER
  * Parses questions.md at runtime to build the question bank
  */
@@ -637,12 +626,9 @@ function applyOrderBasedDifficulty(parsedQuestions) {
 }
 
 /**
- * Categorize loaded questions into difficulty buckets
+ * Summarize the loaded questions (counts by type/difficulty/section)
  */
 function categorizeQuestionsByDifficulty() {
-  difficultyLevels.easy = questions.filter(q => q.difficulty === 'easy');
-  difficultyLevels.medium = questions.filter(q => q.difficulty === 'medium');
-  difficultyLevels.hard = questions.filter(q => q.difficulty === 'hard');
   questionBankMetadata = questions.reduce((metadata, question) => {
     metadata.total += 1;
     metadata.byType[question.type] = (metadata.byType[question.type] || 0) + 1;
@@ -1551,10 +1537,6 @@ function updateDiceValueDisplay(face) {
     ?.setAttribute('aria-label', `Dice showing ${face}`);
 }
 
-function setDiceRolling(isRolling) {
-  // Handled internally in 3D loop
-}
-
 async function rollDice(options = {}) {
   return new Promise((resolve) => {
     playSound(elements.diceSound);
@@ -1769,11 +1751,75 @@ function updateCarouselSlide(slideIndex) {
 
 function moveToCarouselEnd() {
   showPlayerSetupStep();
+  focusTrap.refocusFirst();
 }
 
 /* ============================================================================
    MODAL MANAGEMENT
    ============================================================================ */
+
+/*
+ * Keeps keyboard focus inside whichever modal is open and returns it to the
+ * triggering element on close, so keyboard and screen-reader users can't tab
+ * out into the game board behind the dialog.
+ */
+const focusTrap = {
+  modal: null,
+  previousFocus: null,
+  handler: null,
+
+  focusable(modal) {
+    const selector = 'button:not([disabled]), [href], input:not([disabled]), ' +
+      'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return [...modal.querySelectorAll(selector)]
+      .filter(el => !el.hidden && el.offsetParent !== null);
+  },
+
+  activate(modal) {
+    if (!modal) return;
+    this.release();
+    this.modal = modal;
+    this.previousFocus = document.activeElement;
+
+    const items = this.focusable(modal);
+    (items[0] || modal).focus?.();
+
+    this.handler = (e) => {
+      if (e.key !== 'Tab') return;
+      const focusables = this.focusable(modal);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', this.handler, true);
+  },
+
+  release(restoreFocus = true) {
+    if (this.handler) {
+      document.removeEventListener('keydown', this.handler, true);
+      this.handler = null;
+    }
+    if (restoreFocus && typeof this.previousFocus?.focus === 'function') {
+      this.previousFocus.focus();
+    }
+    this.modal = null;
+    this.previousFocus = null;
+  },
+
+  /* Move focus to the first control without changing the saved trigger,
+     e.g. when the setup modal switches from the rules step to player setup. */
+  refocusFirst() {
+    if (!this.modal) return;
+    this.focusable(this.modal)[0]?.focus();
+  },
+};
 
 function showSetupModal(forceRules = false) {
   if (forceRules || appState.showRulesOnStart) {
@@ -1781,11 +1827,13 @@ function showSetupModal(forceRules = false) {
   } else {
     showPlayerSetupStep();
   }
+  focusTrap.activate(elements.setupModal);
 }
 
 function hideSetupModal() {
   elements.setupModal.classList.remove('modal-active');
   speechManager.stop();
+  focusTrap.release();
 }
 
 function showQuestionModal(questionText) {
@@ -1793,15 +1841,17 @@ function showQuestionModal(questionText) {
   elements.questionModal.hidden = false;
   elements.questionModal.classList.add('modal-active');
   playSound(elements.questionSound);
-  
+
   /* Read aloud the question */
   speechManager.speak(questionText);
+  focusTrap.activate(elements.questionModal);
 }
 
 function hideQuestionModal() {
   stopQuestionTimer();
   elements.questionModal.hidden = true;
   elements.questionModal.classList.remove('modal-active');
+  focusTrap.release();
 }
 
 function escapeHtml(text) {
@@ -1827,11 +1877,13 @@ function showWinnerModal(playerName, playerElement) {
   elements.winnerModal.hidden = false;
   elements.winnerModal.classList.add('modal-active');
   playSound(elements.winSound);
+  focusTrap.activate(elements.winnerModal);
 }
 
 function hideWinnerModal() {
   elements.winnerModal.hidden = true;
   elements.winnerModal.classList.remove('modal-active');
+  focusTrap.release();
 }
 
 /* ---- Game history modal ---- */
@@ -1869,11 +1921,13 @@ async function showHistoryModal() {
   elements.historyEmpty.hidden = games.length > 0;
   elements.historyModal.hidden = false;
   elements.historyModal.classList.add('modal-active');
+  focusTrap.activate(elements.historyModal);
 }
 
 function hideHistoryModal() {
   elements.historyModal.hidden = true;
   elements.historyModal.classList.remove('modal-active');
+  focusTrap.release();
 }
 
 /* ---- Resume game modal ---- */
@@ -1889,12 +1943,14 @@ function showResumeModal(saved) {
     `You have a game in progress: ${summary}. Would you like to continue where you left off?`;
   elements.resumeModal.hidden = false;
   elements.resumeModal.classList.add('modal-active');
+  focusTrap.activate(elements.resumeModal);
 }
 
 function hideResumeModal() {
   elements.resumeModal.hidden = true;
   elements.resumeModal.classList.remove('modal-active');
   pendingSavedGame = null;
+  focusTrap.release();
 }
 
 /* Restore a previously saved game into the live game state */
@@ -2137,18 +2193,22 @@ function renderCrossRefs(question) {
 
   if (refs.length === 0) {
     el.classList.add('hidden');
-    el.innerHTML = '';
+    el.replaceChildren();
     return;
   }
 
-  el.innerHTML = '📖 Read more: ' + refs.map(ref => {
+  /* Build with DOM nodes (never string concatenation) so verse text from the
+     question bank can never be interpreted as markup. */
+  el.replaceChildren(document.createTextNode('📖 Read more: '));
+  refs.forEach((ref, index) => {
+    if (index > 0) el.appendChild(document.createTextNode(' · '));
     const a = document.createElement('a');
     a.href = `https://www.biblegateway.com/passage/?search=${encodeURIComponent(ref)}&version=KJV`;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.textContent = ref;
-    return a.outerHTML;
-  }).join(' · ');
+    el.appendChild(a);
+  });
   el.classList.remove('hidden');
 }
 
@@ -2481,7 +2541,6 @@ function enableRollWhenQuestionsReady() {
 
 function completeTurnInteraction() {
   gameState.isRolling = false;
-  setDiceRolling(false);
 
   if (!gameState.isGameOver) {
     setRollButtonForCurrentPlayer();
@@ -2569,7 +2628,6 @@ function resetGame() {
   });
   initializeQuestionPool();
 
-  setDiceRolling(false);
   setDiceFace(1);
   updatePlayersUi();
   elements.rollDiceBtn.hidden = false;

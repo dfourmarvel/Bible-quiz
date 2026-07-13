@@ -1,32 +1,38 @@
 // optimize-board.js
-// This script uses sharp (installed as a devDependency) to create an optimized WebP
-// version of the game board and a 600px PNG fallback for srcset.
+// Produces optimized, web-friendly versions of the game board image:
+//   - a 1200px-wide WebP (primary, ~10x smaller than the source PNG)
+//   - a 1200px-wide PNG fallback for browsers without WebP support
+// The source is a 2000x2465 PNG; 1200px is ample for the board's on-screen
+// size (~800px, 2x for high-DPI) and keeps the exact aspect ratio so the
+// percentage-based token positions stay correct.
+//
+// Run with: node scripts/optimize-board.js   (requires the `sharp` devDependency)
 
 const sharp = require('sharp');
 const path = require('path');
 
-// Resolve paths relative to the project root (the cwd when we run the script).
-const src = path.resolve('assets', 'images', 'menstrual-maze-board.png');
-const outWebp = path.resolve('assets', 'images', 'menstrual-maze-board.webp');
-const out600 = path.resolve('assets', 'images', 'menstrual-maze-board-600.png');
+const IMAGES_DIR = path.resolve('assets', 'images');
+const src = path.join(IMAGES_DIR, 'bible_snakes_and_ladders_board.png');
+const outWebp = path.join(IMAGES_DIR, 'bible_snakes_and_ladders_board.webp');
+const outPng = path.join(IMAGES_DIR, 'bible_snakes_and_ladders_board-1200.png');
+
+const TARGET_WIDTH = 1200;
 
 (async () => {
   try {
-    // 1200px wide WebP (quality 85)
     await sharp(src)
-      .resize({ width: 1200 })
-      .webp({ quality: 85 })
+      .resize({ width: TARGET_WIDTH })
+      .webp({ quality: 82 })
       .toFile(outWebp);
-    console.log('✅ Created WebP:', outWebp);
+    console.log('Created WebP:', path.relative(process.cwd(), outWebp));
 
-    // 600px fallback PNG
     await sharp(src)
-      .resize({ width: 600 })
-      .png({ quality: 90 })
-      .toFile(out600);
-    console.log('✅ Created 600px PNG fallback:', out600);
+      .resize({ width: TARGET_WIDTH })
+      .png({ quality: 90, compressionLevel: 9 })
+      .toFile(outPng);
+    console.log('Created PNG fallback:', path.relative(process.cwd(), outPng));
   } catch (err) {
-    console.error('❌ Optimization error:', err);
+    console.error('Optimization error:', err);
     process.exit(1);
   }
 })();

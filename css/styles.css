@@ -74,6 +74,24 @@
   --border-color: var(--border-color-dark);
 }
 
+/* Visible focus indicator for keyboard users (mouse clicks stay clean) */
+:focus-visible {
+  outline: 3px solid var(--primary-light);
+  outline-offset: 2px;
+}
+
+/* Respect users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ============================================================================
    GLOBAL STYLES
    ============================================================================ */
@@ -93,208 +111,6 @@ body {
   font-size: var(--font-size-md);
   line-height: 1.6;
   color: var(--text-primary);
-  background-color: var(--bg-secondary);
-  transition: background-color var(--transition-base),
-              color var(--transition-base);
-}
-
-h1, h2, h3, h4, h5, h6 {
-  margin: 0;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-p {
-  margin: 0;
-}
-
-button, input, select, textarea {
-  font-family: inherit;
-  font-size: inherit;
-  line-height: inherit;
-}
-
-button {
-  cursor: pointer;
-  border: none;
-}
-
-/* ============================================================================
-   NAVIGATION BAR
-   ============================================================================ */
-
-.app-navbar {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-navbar);
-  background-color: var(--bg-primary);
-  border-bottom: 1px solid var(--border-color);
-  box-shadow: var(--shadow-sm);
-  transition: background-color var(--transition-base),
-              border-color var(--transition-base);
-}
-
-.navbar-content {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--spacing-md) var(--spacing-lg);
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-.navbar-title {
-  flex: 1;
-  text-align: center;
-  margin: 0 var(--spacing-lg);
-}
-
-.navbar-title h1 {
-  font-size: var(--font-size-lg);
-  margin: 0;
-  color: var(--text-primary);
-}
-
-.nav-back {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-sm) var(--spacing-md);
-  background: transparent;
-  color: var(--text-primary);
-  border-radius: 6px;
-  transition: background-color var(--transition-fast);
-}
-
-.nav-back:hover {
-  background-color: var(--bg-secondary);
-}
-
-.navbar-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-}
-
-.icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  background: transparent;
-  color: var(--text-primary);
-  border-radius: 50%;
-  transition: background-color var(--transition-fast),
-              color var(--transition-fast);
-}
-
-.icon-btn:hover {
-  background-color: var(--bg-secondary);
-  color: var(--primary-color);
-}
-
-.icon-btn svg {
-  width: 20px;
-  height: 20px;
-}
-
-/* ============================================================================
-   MAIN CONTAINER & LAYOUT
-   ============================================================================ */
-
-.app-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: var(--spacing-lg);
-}
-
-.game-section {
-  display: flex;
-  gap: var(--spacing-lg);
-  margin-bottom: var(--spacing-2xl);
-  background-color: var(--bg-primary);
-  border-radius: 12px;
-  padding: var(--spacing-lg);
-  box-shadow: var(--shadow-md);
-}
-
-.board-wrapper {
-  flex: 1;
-  min-width: 0;
-}
-
-.game-board {
-  position: relative;
-  width: 100%;
-  padding-top: 100%;  /* Square aspect ratio */
-  background-color: var(--bg-secondary);
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: var(--shadow-md);
-  
-  /* Skeleton grid representation (10x10 tiles) */
-  background-image: 
-    linear-gradient(to right, rgba(148, 163, 184, 0.15) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.15) 1px, transparent 1px);
-  background-size: 10% 10%;
-  animation: boardShimmer 2.5s infinite ease-in-out;
-}
-
-.board-image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.player-token {
-  position: absolute;
-  z-index: 10;
-  width: 10%;
-  height: 10%;
-  object-fit: contain;
-  transition: left var(--transition-base),
-              bottom var(--transition-base);
-  transform: translate(-50%, 50%);
-}
-
-.player-token-1 {
-  filter: drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.2));
-}
-
-.player-token-2 {
-  filter: drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.2));
-}
-
-/* ============================================================================
-   GAME CONTROLS
-   ============================================================================ */
-
-.game-controls {
-  flex: 0 0 220px;
-  display: flex;
-  flex-direction: column;
-}
-
-.control-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-lg);
-}
-
-.dice-display {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--spacing-md);
-  padding: var(--spacing-lg);
-  background:
-    radial-gradient(circle at 24% 18%, rgba(255, 255, 255, 0.34), transparent 26%),
-    linear-gradient(135deg, #0f766e 0%, var(--primary-color) 100%);
-  border-radius: 10px;
   background-color: var(--bg-secondary);
   transition: background-color var(--transition-base),
               color var(--transition-base);

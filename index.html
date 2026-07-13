@@ -5,6 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Bible trivia Snakes &amp; Ladders board game — answer scripture questions to climb ladders and dodge snakes.">
   <title>Bible Quiz Game</title>
+
+  <!-- Icons -->
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
+
+  <!-- Open Graph / social sharing -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Bible Quiz Game">
+  <meta property="og:description" content="Snakes &amp; Ladders reimagined as Bible trivia — climb ladders, dodge snakes, and grow your scripture knowledge.">
+  <meta property="og:image" content="assets/images/icon-512.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Bible Quiz Game">
+  <meta name="twitter:description" content="Snakes &amp; Ladders reimagined as Bible trivia — climb ladders, dodge snakes, and grow your scripture knowledge.">
+  <meta name="twitter:image" content="assets/images/icon-512.png">
+
   <link rel="stylesheet" href="css/styles.css">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#6366f1">
@@ -77,12 +92,15 @@
     <section class="game-section" aria-label="Game play area">
       <div class="board-wrapper">
         <div class="game-board">
-          <img src="assets/images/bible_snakes_and_ladders_board.png"
-               alt="Bible Knowledge Snakes &amp; Ladders Game Board"
-               id="board-img"
-               class="board-image skeleton-board"
-               onload="this.classList.remove('skeleton-board')"
-               onerror="console.warn('Board image failed to load')">
+          <picture>
+            <source srcset="assets/images/bible_snakes_and_ladders_board.webp" type="image/webp">
+            <img src="assets/images/bible_snakes_and_ladders_board-1200.png"
+                 alt="Bible Knowledge Snakes &amp; Ladders Game Board"
+                 id="board-img"
+                 class="board-image skeleton-board"
+                 onload="this.classList.remove('skeleton-board')"
+                 onerror="console.warn('Board image failed to load')">
+          </picture>
           <img 
             id="player1" 
             class="player-token player-token-1" 
