@@ -1,10 +1,11 @@
 // optimize-board.js
-// Produces optimized, web-friendly versions of the game board image:
-//   - a 1200px-wide WebP (primary, ~10x smaller than the source PNG)
-//   - a 1200px-wide PNG fallback for browsers without WebP support
-// The source is a 2000x2465 PNG; 1200px is ample for the board's on-screen
-// size (~800px, 2x for high-DPI) and keeps the exact aspect ratio so the
-// percentage-based token positions stay correct.
+// Produces responsive, web-friendly versions of the game board image at two
+// widths (600px for phones, 1200px for desktop/high-DPI), each in WebP
+// (primary) and PNG (fallback):
+//   bible_snakes_and_ladders_board-600.webp   / -600.png
+//   bible_snakes_and_ladders_board-1200.webp  / -1200.png
+// The source is a 2000x2465 PNG. Every output keeps the exact aspect ratio so
+// the percentage-based token positions stay correct.
 //
 // Run with: node scripts/optimize-board.js   (requires the `sharp` devDependency)
 
@@ -13,24 +14,25 @@ const path = require('path');
 
 const IMAGES_DIR = path.resolve('assets', 'images');
 const src = path.join(IMAGES_DIR, 'bible_snakes_and_ladders_board.png');
-const outWebp = path.join(IMAGES_DIR, 'bible_snakes_and_ladders_board.webp');
-const outPng = path.join(IMAGES_DIR, 'bible_snakes_and_ladders_board-1200.png');
+const BASENAME = 'bible_snakes_and_ladders_board';
 
-const TARGET_WIDTH = 1200;
+const WIDTHS = [600, 1200];
 
 (async () => {
   try {
-    await sharp(src)
-      .resize({ width: TARGET_WIDTH })
-      .webp({ quality: 82 })
-      .toFile(outWebp);
-    console.log('Created WebP:', path.relative(process.cwd(), outWebp));
+    for (const width of WIDTHS) {
+      const webpOut = path.join(IMAGES_DIR, `${BASENAME}-${width}.webp`);
+      const pngOut = path.join(IMAGES_DIR, `${BASENAME}-${width}.png`);
 
-    await sharp(src)
-      .resize({ width: TARGET_WIDTH })
-      .png({ quality: 90, compressionLevel: 9 })
-      .toFile(outPng);
-    console.log('Created PNG fallback:', path.relative(process.cwd(), outPng));
+      await sharp(src).resize({ width }).webp({ quality: 82 }).toFile(webpOut);
+      console.log('Created WebP:', path.relative(process.cwd(), webpOut));
+
+      await sharp(src)
+        .resize({ width })
+        .png({ quality: 90, compressionLevel: 9 })
+        .toFile(pngOut);
+      console.log('Created PNG fallback:', path.relative(process.cwd(), pngOut));
+    }
   } catch (err) {
     console.error('Optimization error:', err);
     process.exit(1);

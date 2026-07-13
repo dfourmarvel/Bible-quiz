@@ -93,8 +93,14 @@
       <div class="board-wrapper">
         <div class="game-board">
           <picture>
-            <source srcset="assets/images/bible_snakes_and_ladders_board.webp" type="image/webp">
+            <source type="image/webp"
+                    srcset="assets/images/bible_snakes_and_ladders_board-600.webp 600w,
+                            assets/images/bible_snakes_and_ladders_board-1200.webp 1200w"
+                    sizes="(max-width: 700px) 100vw, 800px">
             <img src="assets/images/bible_snakes_and_ladders_board-1200.png"
+                 srcset="assets/images/bible_snakes_and_ladders_board-600.png 600w,
+                         assets/images/bible_snakes_and_ladders_board-1200.png 1200w"
+                 sizes="(max-width: 700px) 100vw, 800px"
                  alt="Bible Knowledge Snakes &amp; Ladders Game Board"
                  id="board-img"
                  class="board-image skeleton-board"

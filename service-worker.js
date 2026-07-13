@@ -4,7 +4,7 @@
  * online, and the whole game (board, question bank, audio) works offline.
  */
 
-const CACHE_NAME = 'bible-quiz-v1';
+const CACHE_NAME = 'bible-quiz-v2';
 
 const APP_SHELL = [
   '.',
@@ -14,7 +14,9 @@ const APP_SHELL = [
   'js/game.js',
   'js/vendor/three.min.js',
   'Christian_Bible_Knowledge_Question_Bank_Converted.md',
-  'assets/images/bible_snakes_and_ladders_board.webp',
+  'assets/images/bible_snakes_and_ladders_board-600.webp',
+  'assets/images/bible_snakes_and_ladders_board-1200.webp',
+  'assets/images/bible_snakes_and_ladders_board-600.png',
   'assets/images/bible_snakes_and_ladders_board-1200.png',
   'assets/images/player11.png',
   'assets/images/player22.png',
