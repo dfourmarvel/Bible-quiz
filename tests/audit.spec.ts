@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();
+    indexedDB.deleteDatabase('BibleQuizGameDB');
   });
 });
 

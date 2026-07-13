@@ -1,6 +1,6 @@
 /* ============================================================================
-   MENSTRUAL HEALTH AWARENESS GAME
-   Educational board game interface
+   BIBLE QUIZ GAME
+   Snakes & Ladders board game interface
    ============================================================================ */
 
 /* ============================================================================
@@ -8,7 +8,7 @@
    ============================================================================ */
 
 :root {
-  /* Color Palette - Menstrual Health Awareness Theme */
+  /* Color Palette */
   --primary-color: #6366f1;      /* Indigo - professional and trustworthy */
   --primary-dark: #4f46e5;
   --primary-light: #818cf8;
@@ -457,8 +457,8 @@ button {
 .game-board {
   position: relative;
   width: 100%;
-  /* Match the actual board image aspect ratio (portrait ~121% height-to-width) */
-  padding-top: 121%;
+  /* Match the actual board image aspect ratio exactly (2000x2465 = 123.25%) */
+  padding-top: 123.25%;
   background-color: var(--bg-secondary);
   border-radius: 10px;
   overflow: hidden;
@@ -777,6 +777,119 @@ button {
   animation: pulse 1.5s ease-in-out infinite;
 }
 
+/* Muted state for audio toggles that are switched off */
+.icon-btn.btn-muted {
+  opacity: 0.4;
+}
+
+/* ============================================================================
+   SCORE, TIMER, CROSS-REFERENCES, HISTORY & RESUME
+   ============================================================================ */
+
+.player-score {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--primary-color);
+}
+
+.question-timer {
+  margin-left: auto;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.question-timer.timer-urgent {
+  background-color: var(--danger-color);
+  border-color: var(--danger-color);
+  color: white;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.feedback-crossrefs {
+  margin-top: var(--spacing-sm);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.feedback-crossrefs a {
+  color: var(--primary-color);
+  text-decoration: underline;
+}
+
+.winner-scores {
+  margin-top: var(--spacing-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+
+.winner-score-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-lg);
+  padding: var(--spacing-xs) var(--spacing-md);
+  border-radius: 6px;
+  background-color: var(--bg-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.winner-score-row:first-child {
+  font-weight: 700;
+  color: var(--primary-color);
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.history-entry {
+  padding: var(--spacing-md);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background-color: var(--bg-secondary);
+}
+
+.history-entry-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-xs);
+}
+
+.history-winner {
+  font-weight: 600;
+}
+
+.history-date {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.history-players {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.history-empty,
+.resume-summary {
+  color: var(--text-secondary);
+}
+
 @keyframes pulse {
   0%, 100% {
     box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7);
@@ -815,6 +928,12 @@ button {
   border: 2px solid var(--border-color);
   min-width: 180px;
   transition: all var(--transition-fast);
+}
+
+/* Highlight whichever player's turn it is */
+.player-card.current-turn {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-color) 25%, transparent);
 }
 
 .player-card:hover {

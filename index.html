@@ -3,12 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Bible trivia Snakes &amp; Ladders board game — answer scripture questions to climb ladders and dodge snakes.">
   <title>Bible Quiz Game</title>
   <link rel="stylesheet" href="css/styles.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#6366f1">
+  <script src="js/vendor/three.min.js"></script>
   <script src="js/game.js" defer></script>
 </head>
-<body data-theme="light">
+<body>
   <!-- Top Navigation -->
   <nav class="app-navbar" role="navigation" aria-label="Main navigation">
     <div class="navbar-content">
@@ -28,6 +31,12 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 7v14"></path>
             <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path>
+          </svg>
+        </button>
+        <button class="icon-btn" id="history-btn" aria-label="Show game history" title="History" data-tooltip="History">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
           </svg>
         </button>
         <button class="icon-btn" id="theme-btn" aria-label="Toggle theme" title="Theme" data-tooltip="Theme">
@@ -72,7 +81,6 @@
                alt="Bible Knowledge Snakes &amp; Ladders Game Board"
                id="board-img"
                class="board-image skeleton-board"
-               loading="lazy"
                onload="this.classList.remove('skeleton-board')"
                onerror="console.warn('Board image failed to load')">
           <img 
@@ -137,6 +145,7 @@
           <div class="player-card-info">
             <span class="player-label">Player 1</span>
             <span id="player1-name-display" class="player-name">Player 1</span>
+            <span id="player1-score" class="player-score" title="Score">0 pts</span>
           </div>
         </article>
 
@@ -147,6 +156,7 @@
           <div class="player-card-info">
             <span class="player-label">Player 2</span>
             <span id="player2-name-display" class="player-name">Player 2</span>
+            <span id="player2-score" class="player-score" title="Score">0 pts</span>
           </div>
         </article>
 
@@ -157,6 +167,7 @@
           <div class="player-card-info">
             <span class="player-label">Player 3</span>
             <span id="player3-name-display" class="player-name">Player 3</span>
+            <span id="player3-score" class="player-score" title="Score">0 pts</span>
           </div>
         </article>
 
@@ -167,6 +178,7 @@
           <div class="player-card-info">
             <span class="player-label">Player 4</span>
             <span id="player4-name-display" class="player-name">Player 4</span>
+            <span id="player4-score" class="player-score" title="Score">0 pts</span>
           </div>
         </article>
       </div>
@@ -240,6 +252,24 @@
               <option value="2" selected>2</option>
               <option value="3">3</option>
               <option value="4">4</option>
+            </select>
+          </div>
+          <div class="player-count-section">
+            <label for="difficulty-select">Question Difficulty:</label>
+            <select id="difficulty-select">
+              <option value="all" selected>All levels</option>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+          <div class="player-count-section">
+            <label for="timer-select">Question Timer:</label>
+            <select id="timer-select">
+              <option value="0" selected>Off</option>
+              <option value="10">10 seconds</option>
+              <option value="20">20 seconds</option>
+              <option value="30">30 seconds</option>
             </select>
           </div>
           <div class="player-inputs">
@@ -351,11 +381,12 @@
     <div class="modal-content modal-question">
       <div class="modal-header">
         <h2 id="question-title" class="modal-title">Bible Question</h2>
+        <span id="question-timer" class="question-timer hidden" role="timer" aria-live="off">⏱ <span id="question-timer-value">20</span>s</span>
       </div>
 
       <div class="modal-body">
         <p id="question-text" class="question-text"></p>
-        
+
         <!-- Question Feedback Section -->
         <div id="question-feedback" class="feedback hidden" aria-live="polite">
           <div class="feedback-status">
@@ -363,6 +394,7 @@
             <span id="feedback-message" class="feedback-message"></span>
           </div>
           <p id="feedback-explanation" class="feedback-explanation"></p>
+          <p id="feedback-crossrefs" class="feedback-crossrefs hidden"></p>
         </div>
       </div>
 
@@ -390,10 +422,48 @@
         <h2 id="winner-title" class="modal-title">Game Over!</h2>
         <p id="winner-text" class="winner-text"></p>
         <img id="winner-avatar" src="" alt="" class="winner-avatar">
+        <div id="winner-scores" class="winner-scores"></div>
       </div>
 
       <div class="modal-footer">
         <button id="play-again-btn" class="btn btn-primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resume Game Modal -->
+  <div id="resume-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="resume-title" hidden>
+    <div class="modal-overlay"></div>
+    <div class="modal-content modal-resume">
+      <div class="modal-header">
+        <h2 id="resume-title" class="modal-title">Welcome Back!</h2>
+      </div>
+      <div class="modal-body">
+        <p id="resume-summary" class="resume-summary">You have a game in progress. Would you like to continue where you left off?</p>
+      </div>
+      <div class="modal-footer">
+        <button id="resume-game-btn" class="btn btn-primary" type="button">Resume Game</button>
+        <button id="new-game-btn" class="btn btn-secondary" type="button">Start New Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game History Modal -->
+  <div id="history-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="history-title" hidden>
+    <div class="modal-overlay"></div>
+    <div class="modal-content modal-history">
+      <div class="modal-header">
+        <h2 id="history-title" class="modal-title">Game History</h2>
+        <button class="modal-close" id="close-history" aria-label="Close history">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <ul id="history-list" class="history-list"></ul>
+        <p id="history-empty" class="history-empty" hidden>No finished games yet. Play a game to see it here!</p>
       </div>
     </div>
   </div>

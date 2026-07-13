@@ -1,7 +1,7 @@
 /**
- * MENSTRUAL HEALTH AWARENESS GAME
- * Educational board game for menstrual health literacy
- * 
+ * BIBLE QUIZ GAME
+ * Snakes & Ladders board game for Bible knowledge and trivia
+ *
  * Features:
  * - Theme toggle (light/dark mode)
  * - Audio control system (music & sound effects toggles)
@@ -23,21 +23,32 @@ const DICE_FRAME_DELAY = 50;
 const ENTRY_CORRECT_SIX_CHANCE = 0.65;
 const IMAGE_PATH = "assets/images";
 const AUDIO_PATH = "assets/audio";
-const QUESTION_SOURCE_PATH = "bible_questions.md";
+const QUESTION_SOURCE_PATH = "Christian_Bible_Knowledge_Question_Bank_Converted.md";
+
+/* AI answer accuracy per question difficulty */
+const AI_ACCURACY = { easy: 0.8, medium: 0.6, hard: 0.45 };
+
+/* Scoring */
+const POINTS_PER_CORRECT = 10;
+const STREAK_BONUS = 5;
+const STREAK_BONUS_THRESHOLD = 3;
+
+/*
+ * Snakes & ladders mapped from the board artwork
+ * (assets/images/bible_snakes_and_ladders_board.png). Every snake head/tail
+ * and ladder top/bottom is marked with a "?" on the board image.
+ */
 
 /* Snakes: Landing position -> slide down to */
-const START_DIFFICULTY = "medium";
 const snakes = {
-  11: 10, 48: 28, 41: 23, 64: 44, 68: 31,
-  88: 72, 91: 71, 94: 87, 98: 83,
+  16: 6, 47: 26, 49: 11, 56: 53, 62: 19,
+  64: 60, 87: 24, 93: 73, 95: 75, 98: 78,
 };
 
 /* Ladders: Landing position -> climb up to */
 const ladders = {
-  1: 20, 2: 19, 4: 16, 13: 35, 18: 75,
-  21: 39, 38: 61, 36: 54, 50: 69, 70: 90,
-  67: 73, 75: 96, 76: 84, 80: 82, 63: 77,
-  85: 100, 58: 100,
+  1: 38, 5: 14, 9: 31, 21: 42, 28: 84,
+  36: 44, 51: 67, 71: 91, 80: 100,
 };
 
 /* Questions array - will be populated dynamically from questions.md */
@@ -70,25 +81,25 @@ async function loadQuestionsFromMarkdown() {
   try {
     const response = await fetch(QUESTION_SOURCE_PATH);
     if (!response.ok) {
-      console.warn('Could not load questions.md, using fallback questions');
+      console.warn(`Could not load ${QUESTION_SOURCE_PATH}, using fallback questions`);
       loadFallbackQuestions();
       return;
     }
 
     const markdown = await response.text();
     const parsedQuestions = parseQuestionsMarkdown(markdown);
-    
+
     if (parsedQuestions.length === 0) {
-      console.warn('No questions parsed from questions.md, using fallback questions');
+      console.warn(`No questions parsed from ${QUESTION_SOURCE_PATH}, using fallback questions`);
       loadFallbackQuestions();
       return;
     }
 
     questions = parsedQuestions;
-    console.log(`Loaded ${questions.length} questions from questions.md`);
+    console.log(`Loaded ${questions.length} questions from ${QUESTION_SOURCE_PATH}`);
     categorizeQuestionsByDifficulty();
   } catch (error) {
-    console.warn('Error loading questions.md:', error);
+    console.warn(`Error loading ${QUESTION_SOURCE_PATH}:`, error);
     loadFallbackQuestions();
   }
 }
@@ -195,7 +206,9 @@ function parseStructuredQuestionBlock(allLines, lineIndex, section, difficulty, 
       cursor++;
       continue;
     }
-    if (/^###\s+/i.test(line)) break;
+    /* Stop at any markdown heading so section headings (## SECTION: ...)
+       stay visible to the outer loop and difficulty tiers register */
+    if (/^#{1,6}\s+/.test(line)) break;
     blockLines.push(line);
     cursor++;
   }
@@ -203,18 +216,59 @@ function parseStructuredQuestionBlock(allLines, lineIndex, section, difficulty, 
   const questions = [];
   let nextOrder = questionIndex + 1;
 
-  const tfQuestion = buildStructuredTrueFalseQuestion(blockLines, section, difficulty, nextOrder, lineIndex + 1);
+  const mcqCandidate = buildStructuredMcqQuestion(blockLines, section, difficulty, nextOrder, lineIndex + 1);
+  const mcqQuestion = mcqCandidate?.type === 'mcq' ? mcqCandidate : null;
+
+  /* Prefer building the True/False item from the MCQ options: the source
+     bank marks every one of its True/False statements as "True", so we mix
+     in false statements built from the MCQ distractors to keep guessing
+     honest. Fall back to the source True/False item when no MCQ exists. */
+  const tfQuestion = mcqQuestion
+    ? buildTrueFalseVariantFromMcq(mcqQuestion, section, difficulty, nextOrder, lineIndex + 1)
+    : buildStructuredTrueFalseQuestion(blockLines, section, difficulty, nextOrder, lineIndex + 1);
   if (tfQuestion) {
     questions.push(tfQuestion);
     nextOrder += 1;
   }
 
-  const mcqQuestion = buildStructuredMcqQuestion(blockLines, section, difficulty, nextOrder, lineIndex + 1);
   if (mcqQuestion) {
+    mcqQuestion.id = `q-${nextOrder}`;
     questions.push(mcqQuestion);
   }
 
   return { questions, nextIndex: cursor };
+}
+
+/**
+ * Build a True/False question from a parsed MCQ. Half the time the statement
+ * uses the correct option (answer: true); otherwise a random distractor
+ * (answer: false), so both answers appear with equal probability.
+ */
+function buildTrueFalseVariantFromMcq(mcqQuestion, section, difficulty, order, sourceLine) {
+  if (!mcqQuestion.options || mcqQuestion.options.length < 2) return null;
+
+  const correctOption = mcqQuestion.options.find(opt => opt.label === mcqQuestion.answer);
+  if (!correctOption) return null;
+
+  const distractors = mcqQuestion.options.filter(opt => opt.label !== mcqQuestion.answer);
+  const useCorrect = Math.random() < 0.5 || distractors.length === 0;
+  const chosen = useCorrect
+    ? correctOption
+    : distractors[Math.floor(Math.random() * distractors.length)];
+
+  const statement = `True or False: "${chosen.text}" is the correct answer to: ${mcqQuestion.question}`;
+  const explanation = useCorrect
+    ? mcqQuestion.explanation
+    : `The correct answer is ${correctOption.text}. ${mcqQuestion.explanation || ''}`.trim();
+
+  return buildQuestionRecord(statement, String(useCorrect), {
+    section,
+    difficulty,
+    sourceLine,
+    order,
+    explanation,
+    crossRefs: mcqQuestion.crossRefs,
+  });
 }
 
 function buildStructuredTrueFalseQuestion(blockLines, section, difficulty, order, sourceLine) {
@@ -239,6 +293,7 @@ function buildStructuredTrueFalseQuestion(blockLines, section, difficulty, order
     sourceLine,
     order,
     explanation,
+    crossRefs: extractStructuredCrossRefs(blockLines),
   });
 }
 
@@ -246,7 +301,10 @@ function buildStructuredMcqQuestion(blockLines, section, difficulty, order, sour
   const headingIndex = blockLines.findIndex(line => /^\*\*MCQ-\d+/i.test(line) || /^MCQ-\d+/i.test(line));
   if (headingIndex === -1) return null;
 
-  const answerLine = blockLines.find(line => /^\*\*(?:Answer|Correct Answer):\*\*/i.test(line) || /^(?:Answer|Correct Answer):/i.test(line));
+  /* The MCQ answer/explanation lines come after the MCQ heading. Searching
+     the whole block would find the True/False answer line instead. */
+  const mcqLines = blockLines.slice(headingIndex);
+  const answerLine = mcqLines.find(line => /^\*\*(?:Answer|Correct Answer):\*\*/i.test(line) || /^(?:Answer|Correct Answer):/i.test(line));
   if (!answerLine) return null;
 
   const headingLine = blockLines[headingIndex];
@@ -256,18 +314,23 @@ function buildStructuredMcqQuestion(blockLines, section, difficulty, order, sour
     .replace(/\*\*/g, '')
     .trim();
 
-  const optionLines = blockLines.filter(line => /^[-*]?\s*[A-E]\)\s+/i.test(line));
+  /* Strip bullet prefixes (they break option detection downstream) and the
+     ✅/❌ correctness markers so options don't give the answer away */
+  const optionLines = mcqLines
+    .filter(line => /^[-*]?\s*[A-E]\)\s+/i.test(line))
+    .map(line => line.replace(/^[-*]\s*/, '').replace(/\s*[✅❌]\s*/g, ' ').trim());
   const questionText = [promptText, ...optionLines].join('\n');
   const answerValue = extractStructuredAnswerValue(answerLine);
   if (answerValue === null) return null;
 
-  const explanation = extractStructuredExplanation(blockLines);
+  const explanation = extractStructuredExplanation(mcqLines);
   return buildQuestionRecord(questionText, String(answerValue), {
     section,
     difficulty,
     sourceLine,
     order,
     explanation,
+    crossRefs: extractStructuredCrossRefs(mcqLines),
   });
 }
 
@@ -285,6 +348,18 @@ function extractStructuredExplanation(blockLines) {
   const explanationLine = blockLines.find(line => /^\*\*Explanation:\*\*/i.test(line) || /^Explanation:/i.test(line));
   if (!explanationLine) return '';
   return cleanMarkdownText(explanationLine.replace(/^\*\*Explanation:\*\*/i, '').replace(/^Explanation:/i, '').trim());
+}
+
+function extractStructuredCrossRefs(blockLines) {
+  const refsLine = blockLines.find(line => /^\*\*Cross-Reference Verses:\*\*/i.test(line) || /^Cross-Reference Verses:/i.test(line));
+  if (!refsLine) return '';
+  return cleanMarkdownText(
+    refsLine
+      .replace(/^\*\*Cross-Reference Verses:\*\*/i, '')
+      .replace(/^Cross-Reference Verses:/i, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1') // strip markdown links, keep text
+      .trim()
+  );
 }
 
 function normalizeMarkdownLine(line) {
@@ -329,18 +404,18 @@ function getSectionHeading(line) {
 function inferDifficultyFromSection(section, questionCount) {
   const sectionText = section.toLowerCase();
 
-  if (/basic|understanding|questions?\s*1\s*[-–]\s*50/.test(sectionText)) {
+  if (/basic|beginner|easy|questions?\s*1\s*[-–]\s*100/.test(sectionText)) {
     return 'easy';
   }
-  if (/intermediate|questions?\s*51\s*[-–]\s*100|period poverty|wash/.test(sectionText)) {
+  if (/intermediate|medium|questions?\s*[1-4]\d\d\s*[-–]/.test(sectionText)) {
     return 'medium';
   }
-  if (/advanced|family|specialist|evidence|management|secondary|chronic|neuromodulation|mcq|sba|questions?\s*10\d|questions?\s*15\d|questions?\s*20\d|questions?\s*25\d/.test(sectionText)) {
+  if (/advanced|hard|expert|questions?\s*[5-9]\d\d\s*[-–]/.test(sectionText)) {
     return 'hard';
   }
 
-  if (questionCount < 120) return 'easy';
-  if (questionCount < 260) return 'medium';
+  if (questionCount < 600) return 'easy';
+  if (questionCount < 1200) return 'medium';
   return 'hard';
 }
 
@@ -534,6 +609,7 @@ function buildQuestionRecord(questionText, answerText, metadata) {
     answer: isMcq ? mcqAnswer : (isTrueFalse ? normalizedAnswer.startsWith('true') : cleanedAnswer),
     answerText: cleanedAnswer,
     explanation: metadata.explanation || '',
+    crossRefs: metadata.crossRefs || '',
     type: isMcq ? 'mcq' : (isTrueFalse ? 'true-false' : 'qa'),
     section: metadata.section,
     difficulty: metadata.difficulty,
@@ -584,17 +660,30 @@ function categorizeQuestionsByDifficulty() {
 }
 
 /**
- * Load fallback menstrual health questions if parsing fails
+ * Load a small built-in question set when the markdown bank can't be
+ * fetched (e.g. the page was opened from file:// without a local server).
  */
 function loadFallbackQuestions() {
   questions = [
-    { question: "True or False: The Bible is divided into the Old and New Testaments.", answer: true, type: 'true-false', difficulty: 'easy' }
-  ];
-  
-  difficultyLevels.easy = questions.filter(q => q.difficulty === 'easy');
-  difficultyLevels.medium = questions.filter(q => q.difficulty === 'medium');
-  difficultyLevels.hard = questions.filter(q => q.difficulty === 'hard');
+    { question: "True or False: The Bible is divided into the Old and New Testaments.", answer: true, explanation: "The Old Testament covers creation to the prophets; the New Testament covers the life of Jesus and the early church.", type: 'true-false', difficulty: 'easy' },
+    { question: "True or False: Genesis 1:1 says \"In the beginning God created the heaven and the earth.\"", answer: true, explanation: "Genesis 1:1 is the opening verse of the entire Bible.", type: 'true-false', difficulty: 'easy' },
+    { question: "True or False: Moses built the ark that saved his family from the flood.", answer: false, explanation: "Noah built the ark (Genesis 6:14). Moses led Israel out of Egypt centuries later.", type: 'true-false', difficulty: 'easy' },
+    { question: "True or False: David defeated Goliath with a sling and a stone.", answer: true, explanation: "1 Samuel 17 records David striking down Goliath with a stone from his sling.", type: 'true-false', difficulty: 'easy' },
+    { question: "True or False: Jesus was born in Nazareth.", answer: false, explanation: "Jesus was born in Bethlehem (Matthew 2:1); he grew up in Nazareth.", type: 'true-false', difficulty: 'medium' },
+    { question: "True or False: The Bible contains 66 books in the Protestant canon.", answer: true, explanation: "39 books in the Old Testament and 27 in the New Testament.", type: 'true-false', difficulty: 'medium' },
+    { question: "True or False: Paul wrote the book of Hebrews.", answer: false, explanation: "The author of Hebrews is not named, and its authorship remains uncertain.", type: 'true-false', difficulty: 'hard' },
+    { question: "True or False: Jonah was swallowed by a great fish for three days and three nights.", answer: true, explanation: "Jonah 1:17 says the LORD prepared a great fish to swallow Jonah.", type: 'true-false', difficulty: 'easy' },
+  ].map((q, index) => ({
+    id: `fallback-${index + 1}`,
+    options: [],
+    answerText: String(q.answer),
+    section: 'Fallback',
+    sourceLine: null,
+    questionNumber: null,
+    ...q,
+  }));
 
+  categorizeQuestionsByDifficulty();
   console.log('Using fallback questions');
 }
 
@@ -664,6 +753,7 @@ function createInitialGameState(playerConfigs = []) {
       avatar,
       hasStarted: false,
       score: 0,
+      streak: 0,
       achievements: [],
       isAI,
     });
@@ -680,6 +770,7 @@ function createInitialGameState(playerConfigs = []) {
       avatar,
       hasStarted: false,
       score: 0,
+      streak: 0,
       achievements: [],
       isAI: false,
     });
@@ -692,6 +783,8 @@ function createInitialGameState(playerConfigs = []) {
     isRolling: false,
     questionPool: [],
     usedQuestions: [],
+    difficulty: localStorage.getItem('questionDifficulty') || 'all',
+    timerSeconds: Number(localStorage.getItem('questionTimer')) || 0,
   };
 }
 
@@ -800,6 +893,7 @@ function cacheElements() {
     // Navbar
     backBtn: document.getElementById('back-btn'),
     rulesBtn: document.getElementById('rules-btn'),
+    historyBtn: document.getElementById('history-btn'),
     themeBtn: document.getElementById('theme-btn'),
     musicBtn: document.getElementById('music-btn'),
     soundBtn: document.getElementById('sound-btn'),
@@ -860,6 +954,8 @@ function cacheElements() {
     player4AvatarSelection: document.getElementById('player4-avatar-selection'),
     aiToggles: document.querySelectorAll('.ai-toggle'),
     startGameBtn: document.getElementById('start-game'),
+    difficultySelect: document.getElementById('difficulty-select'),
+    timerSelect: document.getElementById('timer-select'),
 
     // Question modal
     questionTitle: document.getElementById('question-title'),
@@ -871,12 +967,28 @@ function cacheElements() {
     feedbackIcon: document.getElementById('feedback-icon'),
     feedbackMessage: document.getElementById('feedback-message'),
     feedbackExplanation: document.getElementById('feedback-explanation'),
+    feedbackCrossrefs: document.getElementById('feedback-crossrefs'),
     continueBtn: document.getElementById('continue-btn'),
+    questionTimer: document.getElementById('question-timer'),
+    questionTimerValue: document.getElementById('question-timer-value'),
 
     // Winner modal
     winnerText: document.getElementById('winner-text'),
     winnerAvatar: document.getElementById('winner-avatar'),
+    winnerScores: document.getElementById('winner-scores'),
     playAgainBtn: document.getElementById('play-again-btn'),
+
+    // Resume modal
+    resumeModal: document.getElementById('resume-modal'),
+    resumeSummary: document.getElementById('resume-summary'),
+    resumeGameBtn: document.getElementById('resume-game-btn'),
+    newGameBtn: document.getElementById('new-game-btn'),
+
+    // History modal
+    historyModal: document.getElementById('history-modal'),
+    historyList: document.getElementById('history-list'),
+    historyEmpty: document.getElementById('history-empty'),
+    closeHistoryBtn: document.getElementById('close-history'),
 
     // Audio
     backgroundMusic: document.getElementById('background-music'),
@@ -1020,14 +1132,26 @@ function updatePlayersUi() {
       }
     }
 
-    if (card) card.hidden = !isActive;
+    if (card) {
+      card.hidden = !isActive;
+      card.classList.toggle('current-turn', isActive && i === gameState.currentPlayer);
+    }
     if (nameDisplay && isActive) {
       nameDisplay.textContent = player.isAI ? `${player.name} (AI)` : player.name;
     }
-    if (isActive) applyPlayerAvatar(i, player.avatar);
+    if (isActive) {
+      applyPlayerAvatar(i, player.avatar);
+      updateScoreDisplay(i);
+    }
   }
 
   elements.currentPlayerName.textContent = gameState.players[gameState.currentPlayer]?.name || "Player 1";
+}
+
+function highlightCurrentPlayerCard() {
+  gameState.players.forEach((_, i) => {
+    getPlayerCard(i)?.classList.toggle('current-turn', i === gameState.currentPlayer);
+  });
 }
 
 function showRulesStep() {
@@ -1085,9 +1209,10 @@ function transactionDone(tx) {
   });
 }
 
+/* Note: isCurrent is stored as 1/0 because booleans are not valid IndexedDB keys */
 async function deleteCurrentRecord(store) {
   const curIdx = store.index('current');
-  const curCursor = await idbRequest(curIdx.openCursor(IDBKeyRange.only(true)));
+  const curCursor = await idbRequest(curIdx.openCursor(IDBKeyRange.only(1)));
   if (curCursor) {
     curCursor.delete();
   }
@@ -1115,7 +1240,7 @@ async function persistCurrentGame(state) {
   const tx = db.transaction(STORE_NAME, 'readwrite');
   const store = tx.objectStore(STORE_NAME);
   await deleteCurrentRecord(store);
-  store.put({ timestamp: Date.now(), isCurrent: true, state });
+  store.put({ timestamp: Date.now(), isCurrent: 1, state });
   await transactionDone(tx);
 }
 
@@ -1127,7 +1252,7 @@ async function loadCurrentGame() {
   const db = await openDB();
   const tx = db.transaction(STORE_NAME, 'readonly');
   const idx = tx.objectStore(STORE_NAME).index('current');
-  const cursor = await idbRequest(idx.openCursor(IDBKeyRange.only(true)));
+  const cursor = await idbRequest(idx.openCursor(IDBKeyRange.only(1)));
   return cursor ? cursor.value.state : null;
 }
 
@@ -1145,7 +1270,7 @@ async function archiveFinishedGame(state) {
   const tx = db.transaction(STORE_NAME, 'readwrite');
   const store = tx.objectStore(STORE_NAME);
   await deleteCurrentRecord(store);
-  store.put({ timestamp: Date.now(), isCurrent: false, state });
+  store.put({ timestamp: Date.now(), isCurrent: 0, state });
   await transactionDone(tx);
 }
 
@@ -1204,6 +1329,13 @@ let dice3D = {
 function init3DDice() {
   const container = document.getElementById('dice-canvas-container');
   if (!container) return;
+
+  /* Three.js loads from a CDN; without it the game falls back to a plain
+     numeric dice display instead of crashing during initialization. */
+  if (typeof THREE === 'undefined') {
+    console.warn('Three.js not available; using plain dice display');
+    return;
+  }
 
   // Clear container
   container.innerHTML = '';
@@ -1404,13 +1536,19 @@ function animateRoll(timestamp) {
 function setDiceFace(face) {
   setDice3DFaceAngle(face);
   renderStatic();
+  updateDiceValueDisplay(face);
+}
 
+function updateDiceValueDisplay(face) {
   const numSpan = elements.diceValueDisplay?.querySelector('.rolled-number');
   if (numSpan) {
     numSpan.textContent = face;
   } else if (elements.diceValueDisplay) {
     elements.diceValueDisplay.textContent = face;
   }
+
+  document.getElementById('dice-canvas-container')
+    ?.setAttribute('aria-label', `Dice showing ${face}`);
 }
 
 function setDiceRolling(isRolling) {
@@ -1469,13 +1607,9 @@ async function rollDice(options = {}) {
     // Start animation loop
     requestAnimationFrame(animateRoll);
 
-    // Sync aria labels and preview rolled number
-    const numSpan = elements.diceValueDisplay?.querySelector('.rolled-number');
-    if (numSpan) {
-      numSpan.textContent = randomFace;
-    }
-
+    // Reveal the rolled number only once the dice has settled
     setTimeout(() => {
+      updateDiceValueDisplay(randomFace);
       elements.diceValueDisplay?.classList.remove('value-rolling');
       resolve(randomFace);
     }, dice3D.rollDuration);
@@ -1537,6 +1671,11 @@ function updateAudioButtons() {
   elements.readAloudBtn?.setAttribute('aria-label',
     `${appState.readAloudEnabled ? 'Disable' : 'Enable'} read aloud`
   );
+
+  /* Dim toggles that are switched off so their state is visible */
+  elements.musicBtn.classList.toggle('btn-muted', !appState.musicEnabled);
+  elements.soundBtn.classList.toggle('btn-muted', !appState.soundEnabled);
+  elements.readAloudBtn?.classList.toggle('btn-muted', !appState.readAloudEnabled);
 }
 
 function toggleReadAloud() {
@@ -1660,14 +1799,31 @@ function showQuestionModal(questionText) {
 }
 
 function hideQuestionModal() {
+  stopQuestionTimer();
   elements.questionModal.hidden = true;
   elements.questionModal.classList.remove('modal-active');
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
 }
 
 function showWinnerModal(playerName, playerElement) {
   elements.winnerText.textContent = `${playerName} wins the game!`;
   elements.winnerAvatar.src = playerElement?.src || "";
   elements.winnerAvatar.alt = `${playerName}'s avatar`;
+
+  /* Final scoreboard, highest score first */
+  if (elements.winnerScores) {
+    const rows = [...gameState.players]
+      .sort((a, b) => (b.score || 0) - (a.score || 0))
+      .map(p => `<div class="winner-score-row"><span>${escapeHtml(p.name)}</span><span>${p.score || 0} pts</span></div>`)
+      .join('');
+    elements.winnerScores.innerHTML = rows;
+  }
+
   elements.winnerModal.hidden = false;
   elements.winnerModal.classList.add('modal-active');
   playSound(elements.winSound);
@@ -1676,6 +1832,100 @@ function showWinnerModal(playerName, playerElement) {
 function hideWinnerModal() {
   elements.winnerModal.hidden = true;
   elements.winnerModal.classList.remove('modal-active');
+}
+
+/* ---- Game history modal ---- */
+
+async function showHistoryModal() {
+  let games = [];
+  try {
+    games = await fetchGameHistory(10);
+  } catch (error) {
+    console.warn('Unable to load game history', error);
+  }
+
+  elements.historyList.innerHTML = games.map(game => {
+    const state = game.state || {};
+    const players = state.players || [];
+    const winner = players.find(p => p.position === 100);
+    const when = new Date(game.timestamp).toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    const playerSummary = players
+      .map(p => `${escapeHtml(p.name)} — ${p.score || 0} pts`)
+      .join('<span class="history-sep"> · </span>');
+    return `
+      <li class="history-entry">
+        <div class="history-entry-top">
+          <span class="history-winner">🏆 ${winner ? escapeHtml(winner.name) : 'Unfinished'}</span>
+          <span class="history-date">${when}</span>
+        </div>
+        <div class="history-players">${playerSummary}</div>
+      </li>
+    `;
+  }).join('');
+
+  elements.historyEmpty.hidden = games.length > 0;
+  elements.historyModal.hidden = false;
+  elements.historyModal.classList.add('modal-active');
+}
+
+function hideHistoryModal() {
+  elements.historyModal.hidden = true;
+  elements.historyModal.classList.remove('modal-active');
+}
+
+/* ---- Resume game modal ---- */
+
+let pendingSavedGame = null;
+
+function showResumeModal(saved) {
+  pendingSavedGame = saved;
+  const summary = (saved.players || [])
+    .map(p => `${p.name} (square ${p.position || 'start'})`)
+    .join(', ');
+  elements.resumeSummary.textContent =
+    `You have a game in progress: ${summary}. Would you like to continue where you left off?`;
+  elements.resumeModal.hidden = false;
+  elements.resumeModal.classList.add('modal-active');
+}
+
+function hideResumeModal() {
+  elements.resumeModal.hidden = true;
+  elements.resumeModal.classList.remove('modal-active');
+  pendingSavedGame = null;
+}
+
+/* Restore a previously saved game into the live game state */
+function applySavedGame(saved) {
+  gameState = createInitialGameState(saved.players || []);
+  gameState.players.forEach((p, i) => {
+    const sp = saved.players?.[i] || {};
+    p.position = sp.position || 0;
+    p.score = sp.score || 0;
+    p.streak = sp.streak || 0;
+    p.achievements = sp.achievements || [];
+    p.hasStarted = p.position > 0;
+    p.element = getPlayerToken(i);
+  });
+  gameState.currentPlayer = saved.currentPlayer ?? 0;
+
+  // Restore the shuffled question pool (IDs only) to keep uniqueness
+  if (saved.questionPool?.length) {
+    const playable = questions.filter(q => q.type === 'true-false' || q.type === 'mcq');
+    gameState.questionPool = saved.questionPool
+      .map(id => playable.find(q => q.id === id))
+      .filter(Boolean);
+  }
+  if (!gameState.questionPool?.length) {
+    initializeQuestionPool();
+  }
+
+  gameState.players.forEach((player, idx) => syncAvatarPicker(idx, player.avatar));
+  updatePlayersUi();
+  setRollButtonForCurrentPlayer();
+  scheduleAiTurnIfNeeded();
 }
 
 /* ============================================================================
@@ -1698,19 +1948,16 @@ function getPositionCoordinates(position) {
   }
 
   /*
-   * Board image calibration (portrait image, aspect ratio ~1:1.21):
-   *   Grid left edge  ~  6% of image width  -> % of container width
-   *   Grid right edge ~ 96% of image width
-   *   Grid cell width ~  9% of image/container width
-   *   Grid bottom edge ~ 18% from image bottom -> % of container height
-   *   Grid cell height ~  6.6% of container height
+   * Board image calibration (image is 2000x2465, grid interior spans
+   * x 123-1783px, y 449-2108px). The .game-board container matches the
+   * image aspect ratio exactly, so image percentages map 1:1.
    *
-   * Centre of each cell:
-   *   x = 10.5 + col * 9    (% of container width, measured from left)
-   *   y = 21.3 + row * 6.6  (% of container height, measured from bottom)
+   * Centre of each cell (token is centred on this point via CSS transform):
+   *   x = 10.3  + col * 8.3   (% of container width, measured from left)
+   *   y = 17.85 + row * 6.73  (% of container height, measured from bottom)
    */
-  const x = 10.5 + col * 9;
-  const y = 21.3 + row * 6.6;
+  const x = 10.3 + col * 8.3;
+  const y = 17.85 + row * 6.73;
 
   return { x, y };
 }
@@ -1740,14 +1987,19 @@ function getBoardJump(position) {
 // QUESTION HANDLING – session‑unique question pool
 // ---------------------------------------------------------------------------
 
+// Playable questions matching the selected difficulty ('all' = no filter).
+// Falls back to every playable question if the filter would empty the pool.
+function getPlayableQuestions() {
+  const playable = questions.filter(q => q.type === 'true-false' || q.type === 'mcq');
+  const difficulty = gameState.difficulty || 'all';
+  if (difficulty === 'all') return playable;
+  const filtered = playable.filter(q => q.difficulty === difficulty);
+  return filtered.length > 0 ? filtered : playable;
+}
+
 // Initialize a shuffled pool of questions for the current game session.
 function initializeQuestionPool() {
-  // Determine allowed difficulties based on START_DIFFICULTY (easy < medium < hard)
-  const difficultyOrder = ['easy','medium','hard'];
-  const minIndex = difficultyOrder.indexOf(START_DIFFICULTY);
-  const allowed = new Set(difficultyOrder.slice(minIndex));
-  // Use true/false and mcq questions meeting difficulty criteria
-  const pool = questions.filter(q => (q.type === 'true-false' || q.type === 'mcq') && allowed.has(q.difficulty));
+  const pool = [...getPlayableQuestions()];
   // Shuffle using Fisher‑Yates.
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -1760,13 +2012,8 @@ function initializeQuestionPool() {
 // Retrieve the next question from the session pool, rebuilding if exhausted.
 function getNextQuestion() {
   if (!gameState.questionPool || gameState.questionPool.length === 0) {
-    // Rebuild pool with difficulty filter
-    const difficultyOrder = ['easy','medium','hard'];
-    const minIndex = difficultyOrder.indexOf(START_DIFFICULTY);
-    const allowed = new Set(difficultyOrder.slice(minIndex));
     const recent = gameState.usedQuestions.slice(-5);
-    const all = questions.filter(q => (q.type === 'true-false' || q.type === 'mcq') && allowed.has(q.difficulty));
-    const newPool = all.filter(q => !recent.includes(q));
+    const newPool = getPlayableQuestions().filter(q => !recent.includes(q));
     for (let i = newPool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [newPool[i], newPool[j]] = [newPool[j], newPool[i]];
@@ -1775,6 +2022,20 @@ function getNextQuestion() {
     gameState.usedQuestions = [];
   }
   const next = gameState.questionPool.shift();
+  if (!next) {
+    // Last-resort guard so a turn can never crash on an empty bank
+    return {
+      id: 'fallback-guard',
+      question: "True or False: The Bible is divided into the Old and New Testaments.",
+      options: [],
+      answer: true,
+      answerText: 'true',
+      explanation: 'The Old Testament covers creation to the prophets; the New Testament covers the life of Jesus and the early church.',
+      type: 'true-false',
+      difficulty: 'easy',
+      section: 'Fallback',
+    };
+  }
   gameState.usedQuestions.push(next);
   return next;
 }
@@ -1809,12 +2070,102 @@ function getExplanationForQuestion(q) {
   }
 }
 
+/* Sentinel passed to handleSelect when the question timer expires */
+const ANSWER_TIMEOUT = Symbol('answer-timeout');
+let questionTimerInterval = null;
+
+function stopQuestionTimer() {
+  clearInterval(questionTimerInterval);
+  questionTimerInterval = null;
+  elements.questionTimer?.classList.add('hidden');
+  elements.questionTimer?.classList.remove('timer-urgent');
+}
+
+function startQuestionTimer(onTimeout) {
+  stopQuestionTimer();
+  const seconds = gameState.timerSeconds;
+  if (!seconds || !elements.questionTimer) return;
+
+  let remaining = seconds;
+  elements.questionTimerValue.textContent = remaining;
+  elements.questionTimer.classList.remove('hidden');
+  questionTimerInterval = setInterval(() => {
+    remaining -= 1;
+    elements.questionTimerValue.textContent = Math.max(remaining, 0);
+    if (remaining <= 5) {
+      elements.questionTimer.classList.add('timer-urgent');
+    }
+    if (remaining <= 0) {
+      stopQuestionTimer();
+      onTimeout();
+    }
+  }, 1000);
+}
+
+/* Update the player's score/streak after answering and refresh the display */
+function recordAnswerResult(playerIndex, isCorrect) {
+  const player = gameState.players[playerIndex];
+  if (!player) return;
+
+  if (isCorrect) {
+    player.streak = (player.streak || 0) + 1;
+    const bonus = player.streak >= STREAK_BONUS_THRESHOLD ? STREAK_BONUS : 0;
+    player.score = (player.score || 0) + POINTS_PER_CORRECT + bonus;
+  } else {
+    player.streak = 0;
+  }
+  updateScoreDisplay(playerIndex);
+}
+
+function updateScoreDisplay(playerIndex) {
+  const scoreEl = document.getElementById(`player${playerIndex + 1}-score`);
+  const player = gameState.players[playerIndex];
+  if (!scoreEl || !player) return;
+
+  const streakBadge = (player.streak || 0) >= STREAK_BONUS_THRESHOLD ? ` 🔥${player.streak}` : '';
+  scoreEl.textContent = `${player.score || 0} pts${streakBadge}`;
+}
+
+function renderCrossRefs(question) {
+  const el = elements.feedbackCrossrefs;
+  if (!el) return;
+
+  const refs = (question.crossRefs || '')
+    .split(';')
+    .map(ref => ref.trim())
+    .filter(Boolean);
+
+  if (refs.length === 0) {
+    el.classList.add('hidden');
+    el.innerHTML = '';
+    return;
+  }
+
+  el.innerHTML = '📖 Read more: ' + refs.map(ref => {
+    const a = document.createElement('a');
+    a.href = `https://www.biblegateway.com/passage/?search=${encodeURIComponent(ref)}&version=KJV`;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = ref;
+    return a.outerHTML;
+  }).join(' · ');
+  el.classList.remove('hidden');
+}
+
 function showQuestion(callback) {
-  // If the current player is AI, answer automatically without UI
+  // If the current player is AI, answer automatically without UI. The AI
+  // consumes a real question and its accuracy depends on the difficulty.
   const currentPlayer = gameState.players[gameState.currentPlayer];
+  const aiPlayerIndex = gameState.currentPlayer;
   if (currentPlayer.isAI) {
-    const autoAnswer = Math.random() < 0.5;
-    setTimeout(() => callback(autoAnswer), 300);
+    if (questions.length === 0) loadFallbackQuestions();
+    const aiQuestion = getNextQuestion();
+    const accuracy = AI_ACCURACY[aiQuestion?.difficulty] ?? 0.6;
+    const autoAnswer = Math.random() < accuracy;
+    setTimeout(() => {
+      recordAnswerResult(aiPlayerIndex, autoAnswer);
+      callback(autoAnswer);
+    }, 600);
     return;
   }
 
@@ -1855,8 +2206,11 @@ function showQuestion(callback) {
 
   showQuestionModal(nextQuestion.question);
   gameState.isQuestionActive = true;
+  startQuestionTimer(() => handleSelect(ANSWER_TIMEOUT));
 
   function handleSelect(answer, clickedBtn = null) {
+    stopQuestionTimer();
+
     if (nextQuestion.type === 'mcq') {
       const buttons = elements.mcqOptions.querySelectorAll('button');
       buttons.forEach(b => {
@@ -1870,15 +2224,17 @@ function showQuestion(callback) {
     } else {
       elements.trueBtn.removeEventListener('click', onTrue);
       elements.falseBtn.removeEventListener('click', onFalse);
-      
+
       // Hide True/False buttons
       elements.trueBtn.classList.add('hidden');
       elements.falseBtn.classList.add('hidden');
     }
-    
-    const isCorrect = (answer === nextQuestion.answer);
+
+    const timedOut = answer === ANSWER_TIMEOUT;
+    const isCorrect = !timedOut && (answer === nextQuestion.answer);
     const explanation = getExplanationForQuestion(nextQuestion);
-    
+    recordAnswerResult(gameState.currentPlayer, isCorrect);
+
     // Set feedback content
     if (isCorrect) {
       elements.questionFeedback.classList.remove('feedback-incorrect');
@@ -1888,18 +2244,23 @@ function showQuestion(callback) {
     } else {
       elements.questionFeedback.classList.remove('feedback-correct');
       elements.questionFeedback.classList.add('feedback-incorrect');
-      elements.feedbackIcon.textContent = "❌";
-      elements.feedbackMessage.textContent = "Incorrect – better luck next time.";
+      elements.feedbackIcon.textContent = timedOut ? "⏱" : "❌";
+      elements.feedbackMessage.textContent = timedOut
+        ? "Time's up!"
+        : "Incorrect – better luck next time.";
     }
-    
+
     elements.feedbackExplanation.textContent = explanation;
+    renderCrossRefs(nextQuestion);
     elements.questionFeedback.classList.remove('hidden');
     elements.continueBtn.classList.remove('hidden');
-    
+
     // Speak feedback and explanation
-    const feedbackText = (isCorrect ? "Correct – well done! " : "Incorrect – better luck next time. ") + explanation;
+    const feedbackText = (isCorrect
+      ? "Correct – well done! "
+      : timedOut ? "Time's up! " : "Incorrect – better luck next time. ") + explanation;
     speechManager.speak(feedbackText);
-    
+
     function onContinue() {
       elements.continueBtn.removeEventListener('click', onContinue);
       speechManager.stop();
@@ -1907,7 +2268,7 @@ function showQuestion(callback) {
       gameState.isQuestionActive = false;
       callback(isCorrect);
     }
-    
+
     elements.continueBtn.addEventListener('click', onContinue);
   }
 
@@ -1948,12 +2309,13 @@ async function handleTurn() {
 
       if (diceValue === 6) {
         currentPlayer.hasStarted = true;
-        currentPlayer.position = 1;
-        updatePlayerPosition(gameState.currentPlayer, 1);
+        await movePlayer(1);
+        /* Square 1 can be a ladder bottom; rolling a 6 also keeps the turn */
+        resolveBoardJump(1, true);
       } else {
         advanceTurn();
+        completeTurnInteraction();
       }
-      completeTurnInteraction();
       return;
     }
 
@@ -1961,7 +2323,7 @@ async function handleTurn() {
 
     /* Normal move */
     let newPosition = currentPlayer.position + diceValue;
-  
+
     /* Bounce back if overshoot (player bounces back from 100) */
     if (newPosition > 100) {
       newPosition = 100 - (newPosition - 100);
@@ -1976,36 +2338,46 @@ async function handleTurn() {
       return;
     }
 
-    /* Check for snake/ladder */
-    const boardJump = getBoardJump(newPosition);
-    if (!boardJump) {
-      finalizeTurn(newPosition);
-      completeTurnInteraction();
-      return;
-    }
-
-    /* Show preview of destination */
-    updatePlayerPosition(gameState.currentPlayer, boardJump.newPosition);
-
-    /* Ask health question */
-    showQuestion((correct) => {
-      if (correct && boardJump.type === "ladder") {
-        newPosition = boardJump.newPosition;
-        playSound(elements.ladderSound);
-      }
-
-      if (!correct && boardJump.type === "snake") {
-        newPosition = boardJump.newPosition;
-        playSound(elements.snakeSound);
-      }
-
-      finalizeTurn(newPosition);
-      completeTurnInteraction();
-    });
+    /* Rolling a 6 grants another roll */
+    resolveBoardJump(newPosition, diceValue === 6);
   } catch (error) {
     console.error('Unable to complete turn', error);
     completeTurnInteraction();
   }
+}
+
+/**
+ * Resolve a landing square: if it's a snake or ladder, ask a Bible question
+ * to decide the outcome; otherwise finish the turn where the player landed.
+ */
+function resolveBoardJump(position, extraTurn) {
+  const boardJump = getBoardJump(position);
+  if (!boardJump) {
+    finalizeTurn(position, extraTurn);
+    completeTurnInteraction();
+    return;
+  }
+
+  /* Show preview of destination */
+  updatePlayerPosition(gameState.currentPlayer, boardJump.newPosition);
+
+  /* Ask a Bible question to decide the player's fate */
+  showQuestion((correct) => {
+    let finalPosition = position;
+
+    if (correct && boardJump.type === "ladder") {
+      finalPosition = boardJump.newPosition;
+      playSound(elements.ladderSound);
+    }
+
+    if (!correct && boardJump.type === "snake") {
+      finalPosition = boardJump.newPosition;
+      playSound(elements.snakeSound);
+    }
+
+    finalizeTurn(finalPosition, extraTurn);
+    completeTurnInteraction();
+  });
 }
 
 async function movePlayer(position) {
@@ -2015,7 +2387,7 @@ async function movePlayer(position) {
   await wait(500);
 }
 
-function finalizeTurn(newPosition) {
+function finalizeTurn(newPosition, extraTurn = false) {
   const currentPlayer = gameState.players[gameState.currentPlayer];
   currentPlayer.position = newPosition;
   updatePlayerPosition(gameState.currentPlayer, newPosition);
@@ -2032,11 +2404,14 @@ function finalizeTurn(newPosition) {
         position: p.position,
         avatar: p.avatar,
         score: p.score,
+        streak: p.streak,
         achievements: p.achievements,
         isAI: p.isAI,
       })),
       currentPlayer: gameState.currentPlayer,
       timestamp: Date.now(),
+    }).catch(error => {
+      console.warn('Unable to archive finished game', error);
     });
     clearCurrentGame().catch(error => {
       console.warn('Unable to clear current game', error);
@@ -2044,25 +2419,32 @@ function finalizeTurn(newPosition) {
     return;
   }
 
-  advanceTurn();
+  if (!extraTurn) {
+    advanceTurn();
+  }
+
   // Persist ongoing game state after each turn
   persistCurrentGame({
-      players: gameState.players.map(p => ({
+    players: gameState.players.map(p => ({
       name: p.name,
       position: p.position,
       avatar: p.avatar,
       score: p.score,
+      streak: p.streak,
       achievements: p.achievements,
       isAI: p.isAI,
     })),
     currentPlayer: gameState.currentPlayer,
     questionPool: gameState.questionPool?.map(q => q.id) || [],
+  }).catch(error => {
+    console.warn('Unable to save game', error);
   });
 }
 
 function advanceTurn() {
   gameState.currentPlayer = (gameState.currentPlayer + 1) % gameState.players.length;
   elements.currentPlayerName.textContent = gameState.players[gameState.currentPlayer].name;
+  highlightCurrentPlayerCard();
   setRollButtonForCurrentPlayer();
   scheduleAiTurnIfNeeded();
 }
@@ -2144,12 +2526,21 @@ function startGame() {
     appState.showRulesOnStart = false;
   }
 
+  /* Persist chosen difficulty and timer for future sessions */
+  const difficulty = elements.difficultySelect?.value || 'all';
+  const timerSeconds = Number(elements.timerSelect?.value) || 0;
+  localStorage.setItem('questionDifficulty', difficulty);
+  localStorage.setItem('questionTimer', String(timerSeconds));
+
   gameState = createInitialGameState(playerConfigs);
+  gameState.difficulty = difficulty;
+  gameState.timerSeconds = timerSeconds;
   gameState.players.forEach((player, index) => {
     player.element = getPlayerToken(index);
     player.position = 0;
     player.hasStarted = false;
   });
+  initializeQuestionPool();
   updatePlayersUi();
 
   hideSetupModal();
@@ -2176,6 +2567,7 @@ function resetGame() {
     player.element = getPlayerToken(index);
     syncAvatarPicker(index, player.avatar);
   });
+  initializeQuestionPool();
 
   setDiceRolling(false);
   setDiceFace(1);
@@ -2221,43 +2613,18 @@ function initGame() {
   initializeCarousel();
   showSetupModal();
   
-  /* Load questions and then set up the session‑unique pool.
-     After the pool is ready we also attempt to restore a previously saved game. */
+  /* Load questions and then set up the session‑unique pool. If a previously
+     saved game exists, offer to resume it instead of restoring silently. */
   questionBankReady = loadQuestionsFromMarkdown()
     .then(() => {
       initializeQuestionPool();
       return loadCurrentGame();
     })
     .then(saved => {
-      if (saved) {
-        gameState = createInitialGameState(saved.players || []);
-        gameState.players.forEach((p, i) => {
-          const sp = saved.players?.[i] || {};
-          p.position = sp.position || 0;
-          p.score = sp.score || 0;
-          p.achievements = sp.achievements || [];
-          p.hasStarted = p.position > 0;
-          p.element = getPlayerToken(i);
-        });
-        gameState.currentPlayer = saved.currentPlayer ?? 0;
-        // Restore the shuffled question pool (IDs only) to keep uniqueness
-        if (saved.questionPool?.length) {
-          const allTrue = questions.filter(q => q.type === 'true-false');
-          gameState.questionPool = saved.questionPool
-            .map(id => allTrue.find(q => q.id === id))
-            .filter(Boolean);
-        }
-        gameState.players.forEach((player, idx) => syncAvatarPicker(idx, player.avatar));
-        updatePlayersUi();
-        setRollButtonForCurrentPlayer();
-        if (appState.showRulesOnStart) {
-          showSetupModal();
-        } else {
-          scheduleAiTurnIfNeeded();
-        }
+      const hasProgress = saved?.players?.some(p => (p.position || 0) > 0);
+      if (hasProgress) {
+        showResumeModal(saved);
       }
-      // Roll dice button enabled after game start handled in startGame()
-
     })
     .catch(err => {
       console.warn('Failed to load game state', err);
@@ -2274,13 +2641,51 @@ function initGame() {
   });
   
   elements.rulesBtn.addEventListener('click', showRulesModal);
+  elements.historyBtn?.addEventListener('click', showHistoryModal);
+  elements.closeHistoryBtn?.addEventListener('click', hideHistoryModal);
   elements.themeBtn.addEventListener('click', toggleTheme);
+
+  // Resume-game prompt
+  elements.resumeGameBtn?.addEventListener('click', () => {
+    const saved = pendingSavedGame;
+    hideResumeModal();
+    hideSetupModal();
+    if (saved) {
+      applySavedGame(saved);
+      playMusic(elements.backgroundMusic);
+    }
+  });
+  elements.newGameBtn?.addEventListener('click', () => {
+    hideResumeModal();
+    clearCurrentGame().catch(error => {
+      console.warn('Unable to clear saved game', error);
+    });
+  });
+
+  // Restore last-used difficulty/timer choices in the setup form
+  if (elements.difficultySelect) {
+    elements.difficultySelect.value = localStorage.getItem('questionDifficulty') || 'all';
+  }
+  if (elements.timerSelect) {
+    elements.timerSelect.value = localStorage.getItem('questionTimer') || '0';
+  }
+
+  // Offline support: cache the app shell + question bank via service worker
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('service-worker.js').catch(error => {
+      console.warn('Service worker registration failed', error);
+    });
+  }
   elements.musicBtn.addEventListener('click', toggleMusic);
   elements.soundBtn.addEventListener('click', toggleSound);
   elements.readAloudBtn?.addEventListener('click', toggleReadAloud);
   
   // Initialize 3D Dice canvas
-  init3DDice();
+  try {
+    init3DDice();
+  } catch (error) {
+    console.warn('3D dice initialization failed; using plain dice display', error);
+  }
 
   // Event Listeners - Game Controls
   elements.rollDiceBtn.addEventListener('click', handleTurn);
@@ -2326,9 +2731,11 @@ function initGame() {
 }
 
 
-/* Keyboard shortcuts */
+/* Keyboard shortcuts.
+   Note: the question modal must NOT close on Escape — a question has to be
+   answered for the turn to resolve, otherwise the game would soft-lock. */
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    hideQuestionModal();
+    speechManager.stop();
   }
 });

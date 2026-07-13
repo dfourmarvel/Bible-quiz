@@ -17,13 +17,18 @@ This game is designed to make learning the Bible engaging, fun, and accessible f
 
 ## Features
 
-- Classic Snakes & Ladders board mechanics
-- Skeleton shimmer board loader grid with support for responsive layouts
-- Optional AI players for solo play
+- Classic Snakes & Ladders board mechanics with 1,750 Bible questions (True/False + multiple choice)
+- Question difficulty selector (all / easy / medium / hard) and optional answer timer (10/20/30s)
+- Score & streak tracking — +10 per correct answer, 🔥 streak bonus from 3 in a row
+- Cross-reference verse links in every answer explanation (opens BibleGateway)
+- Optional AI players whose accuracy scales with question difficulty
+- Automatic game saving with a resume prompt, plus a game history screen
+- Installable PWA — works fully offline once loaded (service worker caches the game)
+- 3D animated dice (local three.js, no CDN dependency)
 - Audio support with background music and sound effects
 - Read-aloud support for accessibility
 - Fully responsive — works on mobile and desktop
-- Static, no-build — open index.html and play instantly
+- Static, no build step — just serve the folder
 
 ## Tech Stack
 
@@ -34,12 +39,22 @@ This game is designed to make learning the Bible engaging, fun, and accessible f
 
 ## How to Run
 
-Open `index.html` directly in any modern browser — no build step required.
+Serve the folder with any static file server so the question bank can load, e.g.:
+
+```bash
+node tests/static-server.cjs
+# then open http://127.0.0.1:3002
+```
+
+Opening `index.html` directly from the filesystem also works, but browsers block
+the `fetch()` of the markdown question bank on `file://`, so the game falls back
+to a small built-in question set.
 
 For local testing with Playwright:
 
 ```bash
 npm install
+npx playwright install chromium
 npm test
 ```
 
@@ -49,10 +64,10 @@ npm test
 index.html              # Main game screen and modals
 css/styles.css          # Layout, themes, dice, board, and responsive UI
 js/game.js              # Game state, rules, dice, questions, audio, and storage
-bible_questions.md      # Question bank loaded at runtime (to be added)
-assets/images/          # Tokens, avatars, and dice images
+Christian_Bible_Knowledge_Question_Bank_Converted.md  # Question bank loaded at runtime (875 questions x 2 formats)
+assets/images/          # Board, tokens, avatars, and dice images
 assets/audio/           # Music and sound effects
-tests/                  # Playwright TypeScript tests
+tests/                  # Playwright TypeScript tests + static test server
 ```
 
 ---

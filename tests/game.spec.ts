@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();
+    indexedDB.deleteDatabase('BibleQuizGameDB');
   });
 });
 
@@ -41,7 +42,48 @@ test('supports selecting four players during setup', async ({ page }) => {
   await expect(page.locator('#roll-dice')).toBeEnabled();
 });
 
-test('loads questions from the markdown bank and shows explanations', async ({ page }) => {
+test('loads the full markdown question bank with both formats', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('#skip-rules').click();
+  await page.locator('#start-game').click();
+  await expect(page.locator('#roll-dice')).toBeEnabled();
+
+  const bank = await page.evaluate(() => ({
+    total: (window as any).eval('questions.length'),
+    types: (window as any).eval('questionBankMetadata.byType'),
+  }));
+  expect(bank.total).toBeGreaterThan(1500);
+  expect(bank.types['true-false']).toBeGreaterThan(700);
+  expect(bank.types['mcq']).toBeGreaterThan(700);
+});
+
+test('offers difficulty and timer options and tracks scores', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('#skip-rules').click();
+
+  await expect(page.locator('#difficulty-select')).toBeVisible();
+  await expect(page.locator('#timer-select')).toBeVisible();
+  await page.locator('#difficulty-select').selectOption('hard');
+  await page.locator('#start-game').click();
+
+  // Score displays start at zero
+  await expect(page.locator('#player1-score')).toHaveText('0 pts');
+  await expect(page.locator('#player2-score')).toHaveText('0 pts');
+
+  // The pool respects the difficulty selection
+  const poolDifficulties = await page.evaluate(() =>
+    (window as any).eval("[...new Set(gameState.questionPool.slice(0, 100).map(q => q.difficulty))]")
+  );
+  expect(poolDifficulties).toEqual(['hard']);
+
+  // History modal opens and closes
+  await page.locator('#history-btn').click();
+  await expect(page.locator('#history-modal')).toBeVisible();
+  await page.locator('#close-history').click();
+  await expect(page.locator('#history-modal')).toBeHidden();
+});
+
+test('asks a question on the first roll and shows explanations', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.locator('#skip-rules').click();
   await page.locator('#start-game').click();
@@ -49,9 +91,14 @@ test('loads questions from the markdown bank and shows explanations', async ({ p
   await page.locator('#roll-dice').click();
 
   await expect(page.locator('#question-modal')).toBeVisible();
-  await expect(page.locator('#question-text')).toContainText(/Bible|Testament/i);
+  await expect(page.locator('#question-text')).not.toHaveText('');
 
-  await page.locator('#true-btn').click();
+  const trueBtn = page.locator('#true-btn');
+  if (await trueBtn.isVisible()) {
+    await trueBtn.click();
+  } else {
+    await page.locator('#mcq-options button').first().click();
+  }
 
   await expect(page.locator('#question-feedback')).toBeVisible();
   await expect(page.locator('#feedback-explanation')).not.toHaveText('');
