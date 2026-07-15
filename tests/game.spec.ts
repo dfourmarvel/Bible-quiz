@@ -49,9 +49,14 @@ test('loads questions from the markdown bank and shows explanations', async ({ p
   await page.locator('#roll-dice').click();
 
   await expect(page.locator('#question-modal')).toBeVisible();
-  await expect(page.locator('#question-text')).toContainText(/Bible|Testament/i);
+  await expect(page.locator('#question-text')).not.toHaveText('');
 
-  await page.locator('#true-btn').click();
+  // The drawn question can be True/False or multiple-choice.
+  if (await page.locator('#mcq-options').isVisible()) {
+    await page.locator('.btn-mcq-option').first().click();
+  } else {
+    await page.locator('#true-btn').click();
+  }
 
   await expect(page.locator('#question-feedback')).toBeVisible();
   await expect(page.locator('#feedback-explanation')).not.toHaveText('');

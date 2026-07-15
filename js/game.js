@@ -23,7 +23,7 @@ const DICE_FRAME_DELAY = 50;
 const ENTRY_CORRECT_SIX_CHANCE = 0.65;
 const IMAGE_PATH = "assets/images";
 const AUDIO_PATH = "assets/audio";
-const QUESTION_SOURCE_PATH = "bible_questions.md";
+const QUESTION_SOURCE_PATH = "Christian_Bible_Knowledge_Question_Bank_Converted.md";
 
 /* Snakes: Landing position -> slide down to */
 const START_DIFFICULTY = "medium";
@@ -155,12 +155,14 @@ function parseStructuredQuestionMarkdown(markdown) {
   const parsedQuestions = [];
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
   let currentSection = 'Introduction';
-  let currentDifficulty = 'easy';
   let i = 0;
 
+  // Difficulty is assigned afterward by applyOrderBasedDifficulty (order-based
+  // thirds) rather than inferred here — the source sections are just numeric
+  // question ranges (e.g. "Questions 101-200") with no real difficulty signal.
   while (i < lines.length) {
     const line = normalizeMarkdownLine(lines[i]);
-    const block = parseStructuredQuestionBlock(lines, i, currentSection, currentDifficulty, parsedQuestions.length);
+    const block = parseStructuredQuestionBlock(lines, i, currentSection, null, parsedQuestions.length);
     if (block) {
       parsedQuestions.push(...block.questions);
       i = block.nextIndex;
@@ -170,7 +172,6 @@ function parseStructuredQuestionMarkdown(markdown) {
     const heading = getSectionHeading(line);
     if (heading) {
       currentSection = heading;
-      currentDifficulty = inferDifficultyFromSection(currentSection, parsedQuestions.length);
       i++;
       continue;
     }
@@ -195,7 +196,7 @@ function parseStructuredQuestionBlock(allLines, lineIndex, section, difficulty, 
       cursor++;
       continue;
     }
-    if (/^###\s+/i.test(line)) break;
+    if (/^#{1,6}\s+/i.test(line)) break;
     blockLines.push(line);
     cursor++;
   }
@@ -246,7 +247,11 @@ function buildStructuredMcqQuestion(blockLines, section, difficulty, order, sour
   const headingIndex = blockLines.findIndex(line => /^\*\*MCQ-\d+/i.test(line) || /^MCQ-\d+/i.test(line));
   if (headingIndex === -1) return null;
 
-  const answerLine = blockLines.find(line => /^\*\*(?:Answer|Correct Answer):\*\*/i.test(line) || /^(?:Answer|Correct Answer):/i.test(line));
+  // Only look at lines after the MCQ heading — the block also contains the
+  // True/False sub-question's own Answer/Explanation lines earlier on.
+  const mcqLines = blockLines.slice(headingIndex + 1);
+
+  const answerLine = mcqLines.find(line => /^\*\*(?:Answer|Correct Answer):\*\*/i.test(line) || /^(?:Answer|Correct Answer):/i.test(line));
   if (!answerLine) return null;
 
   const headingLine = blockLines[headingIndex];
@@ -256,12 +261,12 @@ function buildStructuredMcqQuestion(blockLines, section, difficulty, order, sour
     .replace(/\*\*/g, '')
     .trim();
 
-  const optionLines = blockLines.filter(line => /^[-*]?\s*[A-E]\)\s+/i.test(line));
+  const optionLines = mcqLines.filter(line => /^[-*]?\s*[A-E]\)\s+/i.test(line));
   const questionText = [promptText, ...optionLines].join('\n');
   const answerValue = extractStructuredAnswerValue(answerLine);
   if (answerValue === null) return null;
 
-  const explanation = extractStructuredExplanation(blockLines);
+  const explanation = extractStructuredExplanation(mcqLines);
   return buildQuestionRecord(questionText, String(answerValue), {
     section,
     difficulty,
@@ -515,12 +520,16 @@ function buildQuestionRecord(questionText, answerText, metadata) {
   let isMcq = false;
   let mcqAnswer = cleanedAnswer;
 
-  const optionRegex = /(?:^|\n|\s+)([A-E])\)\s+(.+?)(?=(?:\n|\s+)[A-E]\)\s+|$)/gi;
+  // Options may be bulleted ("- A) ..." / "* A) ...") and/or split across lines,
+  // so the boundary before/after each letter allows an optional bullet marker.
+  const optionRegex = /(?:^|\n|\s)[-*]?\s*([A-E])\)\s+(.+?)(?=(?:\n|\s)[-*]?\s*[A-E]\)\s+|$)/gi;
   const matchArray = [...cleanedQuestion.matchAll(optionRegex)];
-  
+
   if (matchArray.length >= 2) {
     isMcq = true;
-    options = matchArray.map(match => ({ label: match[1].toUpperCase(), text: match[2].trim() }));
+    // Strip the ✅/❌ correctness markers the source bakes into the option
+    // text itself — otherwise the correct answer leaks straight into the UI.
+    options = matchArray.map(match => ({ label: match[1].toUpperCase(), text: match[2].replace(/[✅❌]/g, '').trim() }));
     cleanedQuestion = cleanedQuestion.substring(0, matchArray[0].index).trim();
     mcqAnswer = mcqAnswer.toUpperCase();
   }
@@ -1087,7 +1096,9 @@ function transactionDone(tx) {
 
 async function deleteCurrentRecord(store) {
   const curIdx = store.index('current');
-  const curCursor = await idbRequest(curIdx.openCursor(IDBKeyRange.only(true)));
+  // IndexedDB keys can't be booleans, so isCurrent is stored as 1/0 (see
+  // persistCurrentGame/archiveFinishedGame) rather than true/false.
+  const curCursor = await idbRequest(curIdx.openCursor(IDBKeyRange.only(1)));
   if (curCursor) {
     curCursor.delete();
   }
@@ -1115,7 +1126,7 @@ async function persistCurrentGame(state) {
   const tx = db.transaction(STORE_NAME, 'readwrite');
   const store = tx.objectStore(STORE_NAME);
   await deleteCurrentRecord(store);
-  store.put({ timestamp: Date.now(), isCurrent: true, state });
+  store.put({ timestamp: Date.now(), isCurrent: 1, state });
   await transactionDone(tx);
 }
 
@@ -1127,7 +1138,7 @@ async function loadCurrentGame() {
   const db = await openDB();
   const tx = db.transaction(STORE_NAME, 'readonly');
   const idx = tx.objectStore(STORE_NAME).index('current');
-  const cursor = await idbRequest(idx.openCursor(IDBKeyRange.only(true)));
+  const cursor = await idbRequest(idx.openCursor(IDBKeyRange.only(1)));
   return cursor ? cursor.value.state : null;
 }
 
@@ -1145,7 +1156,7 @@ async function archiveFinishedGame(state) {
   const tx = db.transaction(STORE_NAME, 'readwrite');
   const store = tx.objectStore(STORE_NAME);
   await deleteCurrentRecord(store);
-  store.put({ timestamp: Date.now(), isCurrent: false, state });
+  store.put({ timestamp: Date.now(), isCurrent: 0, state });
   await transactionDone(tx);
 }
 
