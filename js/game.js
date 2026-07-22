@@ -17,7 +17,6 @@
    ============================================================================ */
 
 const BOARD_SIZE = 10;
-const CELL_SIZE = 10;
 const DICE_ROLL_FRAMES = 20;
 const DICE_FRAME_DELAY = 50;
 const ENTRY_CORRECT_SIX_CHANCE = 0.65;
@@ -1709,19 +1708,18 @@ function getPositionCoordinates(position) {
   }
 
   /*
-   * Board image calibration (portrait image, aspect ratio ~1:1.21):
-   *   Grid left edge  ~  6% of image width  -> % of container width
-   *   Grid right edge ~ 96% of image width
-   *   Grid cell width ~  9% of image/container width
-   *   Grid bottom edge ~ 18% from image bottom -> % of container height
-   *   Grid cell height ~  6.6% of container height
-   *
-   * Centre of each cell:
-   *   x = 10.5 + col * 9    (% of container width, measured from left)
-   *   y = 21.3 + row * 6.6  (% of container height, measured from bottom)
+   * Board image calibration, measured directly from the grid's black border
+   * pixels in bible_snakes_and_ladders_board.png (2000x2465):
+   *   Grid left/right border:  x = 116px / 1790px  ->  5.80% / 89.50% of width
+   *   Grid top/bottom border:  y = 511px / 2116px   -> 79.27% / 14.16% from bottom
    */
-  const x = 10.5 + col * 9;
-  const y = 21.3 + row * 6.6;
+  const GRID_LEFT = 5.8;      // % of container width, left edge of grid
+  const CELL_WIDTH = 8.37;    // % of container width per column
+  const GRID_BOTTOM = 14.16;  // % of container height, bottom edge of grid
+  const CELL_HEIGHT = 6.51;   // % of container height per row
+
+  const x = GRID_LEFT + (col + 0.5) * CELL_WIDTH;
+  const y = GRID_BOTTOM + (row + 0.5) * CELL_HEIGHT;
 
   return { x, y };
 }
