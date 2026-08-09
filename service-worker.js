@@ -1,10 +1,11 @@
 /*
  * Bible Quiz Game service worker.
- * Network-first with cache fallback: players always get fresh files when
- * online, and the whole game (board, question bank, audio) works offline.
+ * Cache-first with network fallback: the whole game (board, question bank,
+ * audio) works offline, and navigations fall back to the cached shell.
+ * Bump CACHE_NAME whenever the precached shell changes.
  */
 
-const CACHE_NAME = 'bible-quiz-v2';
+const CACHE_NAME = 'bible-quiz-v3';
 
 const APP_SHELL = [
   '.',
@@ -36,9 +37,10 @@ const APP_SHELL = [
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(cache =>
+      // Cache each URL independently so one 404 can't fail the whole install.
+      Promise.allSettled(APP_SHELL.map(url => cache.add(url)))
+    ).then(() => self.skipWaiting())
   );
 });
 
@@ -59,19 +61,27 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Navigation requests: network-first, fall back to the cached shell offline.
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(() =>
+        caches.match('index.html').then(res => res || caches.match('.'))
+      )
+    );
+    return;
+  }
+
+  // Everything else: cache-first, then network (and cache the response).
   event.respondWith(
-    fetch(request)
-      .then(response => {
-        if (response.ok) {
+    caches.match(request).then(cached => {
+      if (cached) return cached;
+      return fetch(request).then(response => {
+        if (response && response.ok && response.type === 'basic') {
           const copy = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
         }
         return response;
-      })
-      .catch(() =>
-        caches.match(request).then(cached =>
-          cached || (request.mode === 'navigate' ? caches.match('index.html') : undefined)
-        )
-      )
+      }).catch(() => cached);
+    })
   );
 });
