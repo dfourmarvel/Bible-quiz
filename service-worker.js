@@ -81,7 +81,12 @@ self.addEventListener('fetch', event => {
           caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
         }
         return response;
-      }).catch(() => cached);
+      }).catch(() =>
+        // Nothing cached and the network is gone. Fail explicitly: returning
+        // `cached` here would always be undefined (a hit already returned
+        // above), which surfaces as an opaque TypeError instead of a response.
+        new Response('', { status: 504, statusText: 'Offline and not cached' })
+      );
     })
   );
 });
