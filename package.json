@@ -20,6 +20,6 @@
   "homepage": "https://github.com/dfourmarvel/Bible-quiz#readme",
   "devDependencies": {
     "@playwright/test": "^1.60.0",
-    "sharp": "^0.33.0"
+    "sharp": "^0.35.4"
   }
 }

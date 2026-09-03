@@ -6,7 +6,7 @@ const sharp = require('sharp');
 const path = require('path');
 
 // Resolve paths relative to the project root (the cwd when we run the script).
-const src = path.resolve('assets', 'images', 'menstrual-maze-board.png');
+const src = path.resolve('assets', 'images', 'bible_snakes_and_ladders_board.png');
 const outWebp = path.resolve('assets', 'images', 'menstrual-maze-board.webp');
 const out600 = path.resolve('assets', 'images', 'menstrual-maze-board-600.png');
 

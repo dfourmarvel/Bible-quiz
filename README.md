@@ -49,7 +49,7 @@ npm test
 index.html              # Main game screen and modals
 css/styles.css          # Layout, themes, dice, board, and responsive UI
 js/game.js              # Game state, rules, dice, questions, audio, and storage
-bible_questions.md      # Question bank loaded at runtime (to be added)
+Christian_Bible_Knowledge_Question_Bank_Converted.md  # Question bank loaded at runtime
 assets/images/          # Tokens, avatars, and dice images
 assets/audio/           # Music and sound effects
 tests/                  # Playwright TypeScript tests

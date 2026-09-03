@@ -4,8 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bible Quiz Game</title>
+  <meta name="description" content="An educational Snakes &amp; Ladders board game that grows your Bible knowledge through dice rolls and trivia questions.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+
+  <!-- Open Graph / social link previews -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Bible Quiz Game">
+  <meta property="og:description" content="Learn Bible knowledge while you play — an educational Snakes &amp; Ladders trivia game.">
+  <meta property="og:url" content="https://biblequizgame.vercel.app/">
+  <meta property="og:image" content="https://biblequizgame.vercel.app/assets/images/bible_snakes_and_ladders_board.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Bible Quiz Game">
+  <meta name="twitter:description" content="Learn Bible knowledge while you play — an educational Snakes &amp; Ladders trivia game.">
+  <meta name="twitter:image" content="https://biblequizgame.vercel.app/assets/images/bible_snakes_and_ladders_board.png">
+
   <link rel="stylesheet" href="css/styles.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="assets/vendor/three.min.js"></script>
   <script src="js/game.js" defer></script>
 </head>
 <body data-theme="light">
@@ -108,7 +122,7 @@
         <div class="control-panel">
           <div class="current-player-info">
             <span class="label">Current Turn</span>
-            <span id="current-player-name" class="player-name">Player 1</span>
+            <span id="current-player-name" class="player-name" aria-live="polite">Player 1</span>
           </div>
           
           <div class="dice-display">

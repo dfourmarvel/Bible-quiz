@@ -1421,6 +1421,11 @@ function setDiceFace(face) {
   } else if (elements.diceValueDisplay) {
     elements.diceValueDisplay.textContent = face;
   }
+
+  const diceContainer = document.getElementById('dice-canvas-container');
+  if (diceContainer) {
+    diceContainer.setAttribute('aria-label', `Dice showing ${face}`);
+  }
 }
 
 function setDiceRolling(isRolling) {
@@ -1483,6 +1488,10 @@ async function rollDice(options = {}) {
     const numSpan = elements.diceValueDisplay?.querySelector('.rolled-number');
     if (numSpan) {
       numSpan.textContent = randomFace;
+    }
+    const diceContainer = document.getElementById('dice-canvas-container');
+    if (diceContainer) {
+      diceContainer.setAttribute('aria-label', `Dice showing ${randomFace}`);
     }
 
     setTimeout(() => {
