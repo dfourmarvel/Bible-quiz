@@ -2219,6 +2219,20 @@ function showRulesModal() {
 
 document.addEventListener('DOMContentLoaded', initGame);
 
+// Board image skeleton: handled here instead of inline onload/onerror attributes,
+// which the site's Content-Security-Policy (script-src 'self') blocks.
+document.addEventListener('DOMContentLoaded', () => {
+  const boardImg = document.getElementById('board-img');
+  if (!boardImg) return;
+  const reveal = () => boardImg.classList.remove('skeleton-board');
+  if (boardImg.complete && boardImg.naturalWidth > 0) {
+    reveal();
+  } else {
+    boardImg.addEventListener('load', reveal, { once: true });
+    boardImg.addEventListener('error', () => console.warn('Board image failed to load'), { once: true });
+  }
+});
+
 function initGame() {
   cacheElements();
   setupAvatarSelection();
